@@ -1439,6 +1439,8 @@ body.gate-locked .cart-bar{ display:none !important; }
         branches: [
           { id: 'b-main', name: '본점', type: 'offline' },
           { id: 'b-dongtan', name: '동탄점', type: 'offline' },
+          { id: 'b-cheoin', name: '용인 처인점', type: 'offline' },
+          { id: 'b-hwaseong1', name: '화성 1호점', type: 'offline' },
           { id: 'b-online', name: '온라인몰', type: 'online' }
         ],
         defaultBranchId: 'b-main',
@@ -1539,6 +1541,10 @@ body.gate-locked .cart-bar{ display:none !important; }
   };
 
   /* ---- 재고 입출고 ---- */
+  /* 기본 지점 세대 — 이미 지점이 저장된 기기에 빠진 기본 지점만 덧붙이는 병합 플래그.
+     품목 세대(SEED_VERSION)와 따로 둔다: 지점만 더할 때 품목 카테고리·진열 순서가 흔들리면 안 된다.
+     (1: 용인 처인점·화성 1호점 추가) */
+  var BRANCH_SEED_VERSION = 1;
   var STOCK_VERSION = 1;
   var STOCK_SAFETY_DEFAULT = 5;   // 안전재고 기본값(처음 재고 기록을 만들 때)
   var STOCK_LOG_MAX = 4000;       // 이 기기에 보관하는 이력 최대 개수(넘으면 오래된 것부터 정리)
@@ -2128,7 +2134,70 @@ body.gate-locked .cart-bar{ display:none !important; }
     for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return true;
     return false;
   }
+  /* 기본 지점 병합 — 이전 버전으로 저장된 기기의 지점 목록에는 기본 지점 일부가 없다.
+     · 기존 지점·주문·재고·설정은 그대로 두고, 목록에 없는 기본 지점만 덧붙인다.
+     · 같은 id 이거나 같은 이름(공백·가운뎃점 무시)의 지점이 이미 있으면 넣지 않는다(중복 금지).
+     · 새 매장 지점은 첫 온라인 지점 앞에 놓아 '온라인몰은 맨 뒤' 순서를 지킨다.
+     · settings.branchSeedVersion 으로 한 번만 처리한다 — 사용자가 나중에 지운 지점을 되살리지 않는다.
+     반환: { added: [지점], count } */
+  function mergeDefaultBranches(pub, dp) {
+    var out = { added: [], count: 0 };
+    if (!pub || !pub.settings || !Array.isArray(pub.settings.branches)) return out;
+    if ((num(pub.settings.branchSeedVersion) || 0) >= BRANCH_SEED_VERSION) return out;
+    var list = pub.settings.branches;
+    var seeds = (dp && dp.settings && Array.isArray(dp.settings.branches)) ? dp.settings.branches : [];
+    var byId = {}, byName = {};
+    list.forEach(function (b) {
+      if (!b) return;
+      if (b.id) byId[b.id] = true;
+      if (b.name) byName[normBranchKey(b.name)] = true;
+    });
+    seeds.forEach(function (sb) {
+      if (!sb || !sb.id || !sb.name) return;
+      if (byId[sb.id] || byName[normBranchKey(sb.name)]) return;
+      var nb = { id: sb.id, name: sb.name, type: sb.type === 'online' ? 'online' : 'offline' };
+      var at = -1, i;
+      if (nb.type !== 'online') {
+        for (i = 0; i < list.length; i++) {
+          if (list[i] && list[i].type === 'online') { at = i; break; }
+        }
+      }
+      if (at < 0) list.push(nb); else list.splice(at, 0, nb);
+      byId[nb.id] = true;
+      byName[normBranchKey(nb.name)] = true;
+      out.added.push(nb);
+    });
+    out.count = out.added.length;
+    pub.settings.branchSeedVersion = BRANCH_SEED_VERSION;
+    return out;
+  }
+  /* 새로 붙인 지점의 재고 자리를 만든다 — 초기 수량 0 · 안전재고 기본 5.
+     기존 지점의 재고 기록은 건드리지 않고, 이미 기록이 있는 품목도 덮어쓰지 않는다. */
+  function seedBranchInventory(pub, branchIds) {
+    var made = 0;
+    if (!pub || !Array.isArray(branchIds) || !branchIds.length) return 0;
+    if (!pub.inventory || typeof pub.inventory !== 'object') pub.inventory = {};
+    var prods = Array.isArray(pub.products) ? pub.products : [];
+    branchIds.forEach(function (bid) {
+      if (!bid) return;
+      if (!pub.inventory[bid] || typeof pub.inventory[bid] !== 'object') {
+        pub.inventory[bid] = {};
+        made++;
+      }
+      var bag = pub.inventory[bid];
+      prods.forEach(function (p) {
+        if (!p || !p.id) return;
+        if (!bag[p.id] || typeof bag[p.id] !== 'object') {
+          bag[p.id] = { qty: 0, safetyQty: STOCK_SAFETY_DEFAULT, updatedAt: Date.now() };
+          made++;
+        }
+      });
+    });
+    return made;
+  }
   var mergeInfo = { added: 0, filled: 0, costs: 0, recat: 0, reordered: 0, stocked: 0 };
+  /* 이번에 새로 덧붙인 기본 지점(처음 한 번만 채워진다) */
+  var branchMergeInfo = { added: [], count: 0 };
 
   /* 기본 품목을 SEED_ORDER(라인 묶음) 순서로 다시 세운다.
      사용자가 추가한 품목은 뒤쪽에 그대로 둔다. sort 값도 10, 20, 30… 으로 다시 매겨
@@ -2291,7 +2360,13 @@ body.gate-locked .cart-bar{ display:none !important; }
     if (!Array.isArray(pub.orders)) pub.orders = [];
     if (!Array.isArray(pub.settings.branches) || !pub.settings.branches.length) {
       pub.settings.branches = dp.settings.branches;
+      pub.settings.branchSeedVersion = BRANCH_SEED_VERSION;
     }
+    /* 기본 지점 병합 — 저장된 지점 목록에 빠진 기본 지점(용인 처인점·화성 1호점)만 덧붙인다.
+       기존 지점·주문·재고·설정은 그대로 두고, SEED_VERSION 은 올리지 않는다. */
+    var branchMerge = mergeDefaultBranches(pub, dp);
+    var branchStock = branchMerge.count ? seedBranchInventory(pub, branchMerge.added.map(function (b) { return b.id; })) : 0;
+    branchMergeInfo = branchMerge;
     if (!pub.settings.defaultBranchId || !branchExistsIn(pub.settings.branches, pub.settings.defaultBranchId)) {
       pub.settings.defaultBranchId = pub.settings.branches[0].id;
     }
@@ -2361,7 +2436,7 @@ body.gate-locked .cart-bar{ display:none !important; }
     /* 품목·카테고리를 병합했으면 바로 저장한다 — 옛 카테고리 이름이 저장소에 남아
        다음에 열 때 같은 병합을 되풀이하지 않도록, 그리고 새 파일을 한 번 열기만 해도
        정리가 끝난 상태가 되도록. */
-    if (fresh || merge.added || merge.filled || merge.costs || merge.recat || merge.reordered || merge.stocked || sellerNorm) saveAll();
+    if (fresh || merge.added || merge.filled || merge.costs || merge.recat || merge.reordered || merge.stocked || sellerNorm || branchMerge.count || branchStock) saveAll();
     return fresh;
   }
   function savePub() { return writeJSON(LS_PUB, state.pub); }
@@ -5683,7 +5758,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       '<div class="table-wrap"><table class="tbl"><thead><tr><th>지점명</th><th>유형</th><th>기본</th><th>판매원 비번</th><th>접속 링크</th><th>관리</th></tr></thead><tbody>' +
       (branchRows || '<tr><td colspan="6" class="tbl-empty">등록된 지점이 없습니다.</td></tr>') +
       '</tbody></table></div>' +
-      '<p class="hint" style="margin-top:8px">예: 본점, 동탄점, 온라인몰 — 유형이 “온라인”인 지점을 고르면 주문 채널도 온라인으로 바뀝니다. <b>링크 복사</b>를 누르면 <b>?branch=지점명</b> 주소가 복사되어 지점별로 그대로 나눠 줄 수 있습니다.</p>' +
+      '<p class="hint" style="margin-top:8px">예: 본점, 동탄점, 용인 처인점, 화성 1호점, 온라인몰 — 유형이 “온라인”인 지점을 고르면 주문 채널도 온라인으로 바뀝니다. <b>링크 복사</b>를 누르면 <b>?branch=지점명</b> 주소가 복사되어 지점별로 그대로 나눠 줄 수 있습니다.</p>' +
       '</div>' +
 
       '<div class="panel"><div class="panel-head"><h2>판매원 오픈 잠금</h2>' +
@@ -6351,6 +6426,10 @@ body.gate-locked .cart-bar{ display:none !important; }
     if (mergeInfo && mergeInfo.added > 0 && !sellerLocked()) {
       toast('새 기본 품목 ' + mergeInfo.added + '종을 목록에 추가했습니다.');
     }
+    if (branchMergeInfo && branchMergeInfo.count > 0 && !sellerLocked()) {
+      toast('새 지점 ' + branchMergeInfo.count + '개(' +
+        branchMergeInfo.added.map(function (b) { return b.name; }).join('·') + ')를 추가했습니다.');
+    }
   }
 
   /* 테스트·외부 확인용 노출 (고객 화면에는 사용하지 않음) */
@@ -6405,6 +6484,8 @@ body.gate-locked .cart-bar{ display:none !important; }
       lineSections: lineSections, catOrder: CAT_ORDER, lineCats: CAT_ORDER, seedOrder: SEED_ORDER, reorderSeedProducts: reorderSeedProducts,
       saveSettings: saveSettings, paySettings: paySettings, safeTransferLink: safeTransferLink, payBlockHTML: payBlockHTML,
       mergeSeedProducts: mergeSeedProducts, mergeInfo: function () { return mergeInfo; }, telomereSVG: telomereSVG, phSVG: phSVG,
+      mergeDefaultBranches: mergeDefaultBranches, seedBranchInventory: seedBranchInventory,
+      branchMergeInfo: function () { return branchMergeInfo; }, branchSeedVersion: BRANCH_SEED_VERSION,
       receiptCanvasSpec: receiptCanvasSpec, drawReceiptCanvas: drawReceiptCanvas, receiptImageName: receiptImageName,
       openOrderView: openOrderView, openBranchForm: openBranchForm,
       openPinGate: openPinGate, openPinChange: openPinChange,
@@ -6427,7 +6508,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       stockLogsFiltered: stockLogsFiltered, exportStockCSV: exportStockCSV, stockLogLabel: stockLogLabel,
       openStockForm: openStockForm, saveStockForm: saveStockForm, openSafetyForm: openSafetyForm,
       saveSafetyForm: saveSafetyForm, setStockFormType: setStockFormType, updateStockFormNow: updateStockFormNow,
-      stockBranchId: stockBranchId, applyStockChange: applyStockChange, applyOrderStock: applyOrderStock,
+      stockBranchId: stockBranchId, stockBranchSelect: stockBranchSelect, applyStockChange: applyStockChange, applyOrderStock: applyOrderStock,
       branchQty: branchQty, safetyQtyOf: safetyQtyOf, stockStateOf: stockStateOf, availableQty: availableQty,
       addToCart: addToCart, changeQty: changeQty, removeFromCart: removeFromCart, closeModal: closeModal,
       seedStockStructures: seedStockStructures, syncOrderStock: syncOrderStock, isClosedStatus: isClosedStatus,
