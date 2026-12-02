@@ -1543,8 +1543,12 @@ body.gate-locked .cart-bar{ display:none !important; }
   /* ---- 재고 입출고 ---- */
   /* 기본 지점 세대 — 이미 지점이 저장된 기기에 빠진 기본 지점만 덧붙이는 병합 플래그.
      품목 세대(SEED_VERSION)와 따로 둔다: 지점만 더할 때 품목 카테고리·진열 순서가 흔들리면 안 된다.
-     (1: 용인 처인점·화성 1호점 추가) */
-  var BRANCH_SEED_VERSION = 1;
+     (1: 용인 처인점·화성 1호점 추가 / 2: 새 지점 재고를 0이 아니라 품목 기본 재고(p.stock)로 시작 —
+         세대 1에서 0으로 만들어진 두 지점은 '초기 상태'일 때만 한 번 채운다) */
+  var BRANCH_SEED_VERSION = 2;
+  /* 지점 목록에 새 기본 지점을 덧붙이는 세대 — 세대 2는 재고 채우기만 하므로 지점 목록은 건드리지 않는다
+     (사용자가 지운 지점이 버전이 오를 때 다시 생기면 안 된다). */
+  var BRANCH_ADD_VERSION = 1;
   var STOCK_VERSION = 1;
   var STOCK_SAFETY_DEFAULT = 5;   // 안전재고 기본값(처음 재고 기록을 만들 때)
   var STOCK_LOG_MAX = 4000;       // 이 기기에 보관하는 이력 최대 개수(넘으면 오래된 것부터 정리)
@@ -2138,12 +2142,14 @@ body.gate-locked .cart-bar{ display:none !important; }
      · 기존 지점·주문·재고·설정은 그대로 두고, 목록에 없는 기본 지점만 덧붙인다.
      · 같은 id 이거나 같은 이름(공백·가운뎃점 무시)의 지점이 이미 있으면 넣지 않는다(중복 금지).
      · 새 매장 지점은 첫 온라인 지점 앞에 놓아 '온라인몰은 맨 뒤' 순서를 지킨다.
-     · settings.branchSeedVersion 으로 한 번만 처리한다 — 사용자가 나중에 지운 지점을 되살리지 않는다.
-     반환: { added: [지점], count } */
+     · 지점을 덧붙이는 일은 세대 1에서 끝났다(BRANCH_ADD_VERSION). 세대 2 기기는 버전만 올려
+       새 지점 재고 채우기를 한 번 돌게 하고, 지점 목록은 건드리지 않는다 — 사용자가 지운 지점을 되살리지 않는다.
+     반환: { added: [지점], count, upgraded } */
   function mergeDefaultBranches(pub, dp) {
-    var out = { added: [], count: 0 };
+    var out = { added: [], count: 0, upgraded: false };
     if (!pub || !pub.settings || !Array.isArray(pub.settings.branches)) return out;
-    if ((num(pub.settings.branchSeedVersion) || 0) >= BRANCH_SEED_VERSION) return out;
+    var ver = num(pub.settings.branchSeedVersion) || 0;
+    if (ver >= BRANCH_SEED_VERSION) return out;
     var list = pub.settings.branches;
     var seeds = (dp && dp.settings && Array.isArray(dp.settings.branches)) ? dp.settings.branches : [];
     var byId = {}, byName = {};
@@ -2152,7 +2158,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       if (b.id) byId[b.id] = true;
       if (b.name) byName[normBranchKey(b.name)] = true;
     });
-    seeds.forEach(function (sb) {
+    if (ver < BRANCH_ADD_VERSION) seeds.forEach(function (sb) {
       if (!sb || !sb.id || !sb.name) return;
       if (byId[sb.id] || byName[normBranchKey(sb.name)]) return;
       var nb = { id: sb.id, name: sb.name, type: sb.type === 'online' ? 'online' : 'offline' };
@@ -2169,9 +2175,10 @@ body.gate-locked .cart-bar{ display:none !important; }
     });
     out.count = out.added.length;
     pub.settings.branchSeedVersion = BRANCH_SEED_VERSION;
+    out.upgraded = true;
     return out;
   }
-  /* 새로 붙인 지점의 재고 자리를 만든다 — 초기 수량 0 · 안전재고 기본 5.
+  /* 새로 붙인 지점의 재고 자리를 만든다 — 초기 수량은 품목 기본 재고(p.stock, 본점과 같은 시드) · 안전재고 기본 5.
      기존 지점의 재고 기록은 건드리지 않고, 이미 기록이 있는 품목도 덮어쓰지 않는다. */
   function seedBranchInventory(pub, branchIds) {
     var made = 0;
@@ -2188,12 +2195,58 @@ body.gate-locked .cart-bar{ display:none !important; }
       prods.forEach(function (p) {
         if (!p || !p.id) return;
         if (!bag[p.id] || typeof bag[p.id] !== 'object') {
-          bag[p.id] = { qty: 0, safetyQty: STOCK_SAFETY_DEFAULT, updatedAt: Date.now() };
+          bag[p.id] = { qty: Math.max(0, int(p.stock)), safetyQty: STOCK_SAFETY_DEFAULT, updatedAt: Date.now() };
           made++;
         }
       });
     });
     return made;
+  }
+  /* 지점 세대 2 — 기본 재고를 채우는 대상은 새로 추가한 두 매장 지점뿐이다. */
+  var BASE_STOCK_BRANCH_IDS = ['b-cheoin', 'b-hwaseong1'];
+  /* 이 지점이 아직 '처음 그대로'인지 — 입출고 이력이 없고, 품목 자리는 있는데 수량이 모두 0일 때만 참.
+     · 수량을 하나라도 넣었거나 입출고 이력이 있으면 사용자가 이미 쓰는 지점이므로 손대지 않는다.
+     · 재고 자리 자체가 없으면(기록 없음) branchQty 가 품목 stock 을 쓰므로 채울 것도 없다. */
+  function branchStockUntouched(pub, bid) {
+    var bag = (pub && pub.inventory && typeof pub.inventory === 'object') ? pub.inventory[bid] : null;
+    if (!bag || typeof bag !== 'object') return false;
+    var keys = Object.keys(bag);
+    if (!keys.length) return false;
+    var logs = Array.isArray(pub.stockLogs) ? pub.stockLogs : [];
+    for (var i = 0; i < logs.length; i++) {
+      if (logs[i] && logs[i].branchId === bid) return false;
+    }
+    for (var j = 0; j < keys.length; j++) {
+      var rec = bag[keys[j]];
+      if (!rec || typeof rec !== 'object') return false;
+      if (int(rec.qty) !== 0) return false;
+    }
+    return true;
+  }
+  /* 세대 1에서 새 지점 재고를 0으로 만들어 둔 기기를 품목 기본 재고(p.stock)로 한 번 채운다.
+     지점은 아직 지점 목록에 있어야 한다(사용자가 지운 지점은 되살리지 않는다). */
+  function fillBranchBaseStock(pub, branchIds) {
+    var filled = 0;
+    if (!pub || !Array.isArray(branchIds) || !branchIds.length) return 0;
+    var branches = (pub.settings && Array.isArray(pub.settings.branches)) ? pub.settings.branches : [];
+    var prods = Array.isArray(pub.products) ? pub.products : [];
+    branchIds.forEach(function (bid) {
+      if (!bid || !branchExistsIn(branches, bid)) return;
+      if (!branchStockUntouched(pub, bid)) return;
+      var bag = pub.inventory[bid];
+      prods.forEach(function (p) {
+        if (!p || !p.id) return;
+        var rec = bag[p.id];
+        if (!rec || typeof rec !== 'object') {
+          bag[p.id] = { qty: Math.max(0, int(p.stock)), safetyQty: STOCK_SAFETY_DEFAULT, updatedAt: Date.now() };
+        } else {
+          rec.qty = Math.max(0, int(p.stock));
+          rec.updatedAt = Date.now();
+        }
+        filled++;
+      });
+    });
+    return filled;
   }
   var mergeInfo = { added: 0, filled: 0, costs: 0, recat: 0, reordered: 0, stocked: 0 };
   /* 이번에 새로 덧붙인 기본 지점(처음 한 번만 채워진다) */
@@ -2358,6 +2411,8 @@ body.gate-locked .cart-bar{ display:none !important; }
       if (!Object.prototype.hasOwnProperty.call(pub.settings, k)) pub.settings[k] = dp.settings[k];
     }
     if (!Array.isArray(pub.orders)) pub.orders = [];
+    /* 지점 세대 — 병합 전 값을 기억해 둔다(세대 1 기기의 0 재고를 채우는 마이그레이션 판단). */
+    var prevBranchSeedVer = num(pub.settings && pub.settings.branchSeedVersion) || 0;
     if (!Array.isArray(pub.settings.branches) || !pub.settings.branches.length) {
       pub.settings.branches = dp.settings.branches;
       pub.settings.branchSeedVersion = BRANCH_SEED_VERSION;
@@ -2366,6 +2421,11 @@ body.gate-locked .cart-bar{ display:none !important; }
        기존 지점·주문·재고·설정은 그대로 두고, SEED_VERSION 은 올리지 않는다. */
     var branchMerge = mergeDefaultBranches(pub, dp);
     var branchStock = branchMerge.count ? seedBranchInventory(pub, branchMerge.added.map(function (b) { return b.id; })) : 0;
+    /* 지점 세대 2 — 세대 1에서 새 지점 재고를 0으로 저장한 기기는 그대로 두면 전 품목이 '품절'이다.
+       아직 초기 상태(입출고 이력 없음·전 품목 0개)인 두 지점만 품목 기본 재고로 한 번 채운다.
+       수량을 넣었거나 이력이 있는 지점, 사용자가 지운 지점은 건드리지 않는다. */
+    var branchStockFill = (prevBranchSeedVer > 0 && prevBranchSeedVer < BRANCH_SEED_VERSION)
+      ? fillBranchBaseStock(pub, BASE_STOCK_BRANCH_IDS) : 0;
     branchMergeInfo = branchMerge;
     if (!pub.settings.defaultBranchId || !branchExistsIn(pub.settings.branches, pub.settings.defaultBranchId)) {
       pub.settings.defaultBranchId = pub.settings.branches[0].id;
@@ -2436,7 +2496,7 @@ body.gate-locked .cart-bar{ display:none !important; }
     /* 품목·카테고리를 병합했으면 바로 저장한다 — 옛 카테고리 이름이 저장소에 남아
        다음에 열 때 같은 병합을 되풀이하지 않도록, 그리고 새 파일을 한 번 열기만 해도
        정리가 끝난 상태가 되도록. */
-    if (fresh || merge.added || merge.filled || merge.costs || merge.recat || merge.reordered || merge.stocked || sellerNorm || branchMerge.count || branchStock) saveAll();
+    if (fresh || merge.added || merge.filled || merge.costs || merge.recat || merge.reordered || merge.stocked || sellerNorm || branchMerge.count || branchMerge.upgraded || branchStock || branchStockFill) saveAll();
     return fresh;
   }
   function savePub() { return writeJSON(LS_PUB, state.pub); }
@@ -6485,6 +6545,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       saveSettings: saveSettings, paySettings: paySettings, safeTransferLink: safeTransferLink, payBlockHTML: payBlockHTML,
       mergeSeedProducts: mergeSeedProducts, mergeInfo: function () { return mergeInfo; }, telomereSVG: telomereSVG, phSVG: phSVG,
       mergeDefaultBranches: mergeDefaultBranches, seedBranchInventory: seedBranchInventory,
+      fillBranchBaseStock: fillBranchBaseStock, branchStockUntouched: branchStockUntouched,
       branchMergeInfo: function () { return branchMergeInfo; }, branchSeedVersion: BRANCH_SEED_VERSION,
       receiptCanvasSpec: receiptCanvasSpec, drawReceiptCanvas: drawReceiptCanvas, receiptImageName: receiptImageName,
       openOrderView: openOrderView, openBranchForm: openBranchForm,
