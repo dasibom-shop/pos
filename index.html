@@ -1438,8 +1438,8 @@ body.gate-locked .cart-bar{ display:none !important; }
         subtitle: '온·오프라인 판매 POS',
         branches: [
           { id: 'b-main', name: '본점', type: 'offline' },
-          { id: 'b-dongtan', name: '동탄점', type: 'offline' },
-          { id: 'b-cheoin', name: '용인 처인점', type: 'offline' },
+          { id: 'b-dongtan', name: '강화점', type: 'offline' },
+          { id: 'b-cheoin', name: '용인본점', type: 'offline' },
           { id: 'b-hwaseong1', name: '화성 1호점', type: 'offline' },
           { id: 'b-online', name: '온라인몰', type: 'online' }
         ],
@@ -1453,7 +1453,10 @@ body.gate-locked .cart-bar{ display:none !important; }
         lastSyncAt: 0,
         lastSyncNote: '',
         priceNote: '소비자가는 2026-11-24 지쿱 공식몰(vcshop.gcoop.com) 확인값입니다.',
-        pay: { bank: '', account: '', holder: '', link: '' }
+        pay: { bank: '', account: '', holder: '', link: '' },
+        /* 지점별 입금 계좌·송금 링크 — { [branchId]: { bank, account, holder, link } }
+           값이 하나라도 있는 지점은 그 지점 값으로, 없는 지점은 위 pay(전체 기본값)로 안내한다. */
+        branchPay: {}
       },
       products: [],
       orders: [],
@@ -1549,6 +1552,20 @@ body.gate-locked .cart-bar{ display:none !important; }
   /* 지점 목록에 새 기본 지점을 덧붙이는 세대 — 세대 2는 재고 채우기만 하므로 지점 목록은 건드리지 않는다
      (사용자가 지운 지점이 버전이 오를 때 다시 생기면 안 된다). */
   var BRANCH_ADD_VERSION = 1;
+  /* 지점 이름 변경 세대(2026-12-03) — b-dongtan '동탄점'→'강화점', b-cheoin '용인 처인점'→'용인본점'.
+     branchId 는 그대로 두어 재고·주문·구글 시트 키(branchId|productId)와 그대로 호환된다.
+     기기에 저장된 이름이 '정확히 옛 이름'일 때만 바꾸고, 사용자가 직접 고친 이름은 건드리지 않는다. */
+  var BRANCH_RENAME_VERSION = 1;
+  var BRANCH_RENAMES = [
+    { id: 'b-dongtan', from: '동탄점', to: '강화점' },
+    { id: 'b-cheoin', from: '용인 처인점', to: '용인본점' }
+  ];
+  /* 옛 이름으로 만든 지점 링크(?branch=동탄점)도 그 지점으로 열리게 하는 별칭.
+     이름을 바꾸기 전에 나눠 준 링크·북마크가 본점으로 떨어져 엉뚱한 지점에서 팔리는 일을 막는다. */
+  var BRANCH_ALIASES = [
+    { key: '동탄점', id: 'b-dongtan' },
+    { key: '용인 처인점', id: 'b-cheoin' }
+  ];
   var STOCK_VERSION = 1;
   var STOCK_SAFETY_DEFAULT = 5;   // 안전재고 기본값(처음 재고 기록을 만들 때)
   var STOCK_LOG_MAX = 4000;       // 이 기기에 보관하는 이력 최대 개수(넘으면 오래된 것부터 정리)
@@ -2178,6 +2195,33 @@ body.gate-locked .cart-bar{ display:none !important; }
     out.upgraded = true;
     return out;
   }
+  /* 지점 이름 변경 — 저장된 지점 이름이 옛 이름과 정확히 같을 때만 새 이름으로 바꾼다.
+     · 지점 id·유형·순서는 그대로 두고 이름만 바꾼다(재고·주문·시트 키는 id 기준이라 영향 없음).
+     · 사용자가 직접 다른 이름으로 고친 지점은 그 이름을 존중해 건드리지 않는다.
+     · 한 번만 돌고(branchRenameVersion) 반복 실행해도 안전하다.
+     반환: { renamed: [{id, from, to}], count } */
+  function renameDefaultBranches(pub) {
+    var out = { renamed: [], count: 0, upgraded: false };
+    if (!pub || !pub.settings || !Array.isArray(pub.settings.branches)) return out;
+    var ver = num(pub.settings.branchRenameVersion) || 0;
+    if (ver >= BRANCH_RENAME_VERSION) return out;
+    BRANCH_RENAMES.forEach(function (r) {
+      var list = pub.settings.branches;
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i];
+        if (!b || b.id !== r.id) continue;
+        if (normBranchKey(b.name) === normBranchKey(r.from)) {
+          b.name = r.to;
+          out.renamed.push({ id: b.id, from: r.from, to: r.to });
+        }
+        break;
+      }
+    });
+    pub.settings.branchRenameVersion = BRANCH_RENAME_VERSION;
+    out.count = out.renamed.length;
+    out.upgraded = true;
+    return out;
+  }
   /* 새로 붙인 지점의 재고 자리를 만든다 — 초기 수량은 품목 기본 재고(p.stock, 본점과 같은 시드) · 안전재고 기본 5.
      기존 지점의 재고 기록은 건드리지 않고, 이미 기록이 있는 품목도 덮어쓰지 않는다. */
   function seedBranchInventory(pub, branchIds) {
@@ -2251,6 +2295,7 @@ body.gate-locked .cart-bar{ display:none !important; }
   var mergeInfo = { added: 0, filled: 0, costs: 0, recat: 0, reordered: 0, stocked: 0 };
   /* 이번에 새로 덧붙인 기본 지점(처음 한 번만 채워진다) */
   var branchMergeInfo = { added: [], count: 0 };
+  var branchRenameInfo = { renamed: [], count: 0 };
 
   /* 기본 품목을 SEED_ORDER(라인 묶음) 순서로 다시 세운다.
      사용자가 추가한 품목은 뒤쪽에 그대로 둔다. sort 값도 10, 20, 30… 으로 다시 매겨
@@ -2427,6 +2472,10 @@ body.gate-locked .cart-bar{ display:none !important; }
     var branchStockFill = (prevBranchSeedVer > 0 && prevBranchSeedVer < BRANCH_SEED_VERSION)
       ? fillBranchBaseStock(pub, BASE_STOCK_BRANCH_IDS) : 0;
     branchMergeInfo = branchMerge;
+    /* 지점 이름 변경 — 옛 이름(동탄점·용인 처인점)이 저장된 기기만 새 이름(강화점·용인본점)으로.
+       ?branch= 는 이 뒤에 적용되므로 옛 링크·새 링크 모두 올바른 지점으로 열린다. */
+    var branchRename = renameDefaultBranches(pub);
+    branchRenameInfo = branchRename;
     if (!pub.settings.defaultBranchId || !branchExistsIn(pub.settings.branches, pub.settings.defaultBranchId)) {
       pub.settings.defaultBranchId = pub.settings.branches[0].id;
     }
@@ -2436,6 +2485,17 @@ body.gate-locked .cart-bar{ display:none !important; }
     if (!pub.settings.pay || typeof pub.settings.pay !== 'object') pub.settings.pay = { bank: '', account: '', holder: '', link: '' };
     ['bank', 'account', 'holder', 'link'].forEach(function (pk) {
       if (typeof pub.settings.pay[pk] !== 'string') pub.settings.pay[pk] = '';
+    });
+    /* 지점별 결제 안내 — 예전 저장소에는 없다. 있는 값은 문자열로 다듬고 모양을 맞춘다. */
+    if (!pub.settings.branchPay || typeof pub.settings.branchPay !== 'object' || Array.isArray(pub.settings.branchPay)) {
+      pub.settings.branchPay = {};
+    }
+    Object.keys(pub.settings.branchPay).forEach(function (bid) {
+      var bp = pub.settings.branchPay[bid];
+      if (!bp || typeof bp !== 'object' || Array.isArray(bp)) { delete pub.settings.branchPay[bid]; return; }
+      ['bank', 'account', 'holder', 'link'].forEach(function (pk) {
+        if (typeof bp[pk] !== 'string') bp[pk] = bp[pk] == null ? '' : String(bp[pk]);
+      });
     });
     if (!sec.costs) sec.costs = {};
     if (!sec.costExample) sec.costExample = {};
@@ -2496,7 +2556,7 @@ body.gate-locked .cart-bar{ display:none !important; }
     /* 품목·카테고리를 병합했으면 바로 저장한다 — 옛 카테고리 이름이 저장소에 남아
        다음에 열 때 같은 병합을 되풀이하지 않도록, 그리고 새 파일을 한 번 열기만 해도
        정리가 끝난 상태가 되도록. */
-    if (fresh || merge.added || merge.filled || merge.costs || merge.recat || merge.reordered || merge.stocked || sellerNorm || branchMerge.count || branchMerge.upgraded || branchStock || branchStockFill) saveAll();
+    if (fresh || merge.added || merge.filled || merge.costs || merge.recat || merge.reordered || merge.stocked || sellerNorm || branchMerge.count || branchMerge.upgraded || branchStock || branchStockFill || branchRename.upgraded) saveAll();
     return fresh;
   }
   function savePub() { return writeJSON(LS_PUB, state.pub); }
@@ -2720,15 +2780,42 @@ body.gate-locked .cart-bar{ display:none !important; }
   }
 
   /* ---- 입금 계좌 · 송금 링크 (공개해도 되는 결제 안내) ---- */
-  function paySettings() {
-    var s = (state.pub && state.pub.settings) || {};
-    var p = s.pay || {};
+  function normPay(p) {
+    p = (p && typeof p === 'object') ? p : {};
     return {
-      bank: String(p.bank || '').trim(),
-      account: String(p.account || '').trim(),
-      holder: String(p.holder || '').trim(),
-      link: String(p.link || '').trim()
+      bank: String(p.bank == null ? '' : p.bank).trim(),
+      account: String(p.account == null ? '' : p.account).trim(),
+      holder: String(p.holder == null ? '' : p.holder).trim(),
+      link: String(p.link == null ? '' : p.link).trim()
     };
+  }
+  function payFilled(p) {
+    return !!(p && (p.bank || p.account || p.holder || p.link));
+  }
+  /* 지점별 결제 안내 저장소 — pub.settings.branchPay[지점id] */
+  function branchPayMap() {
+    var s = (state.pub && state.pub.settings) || (state.pub.settings = {});
+    if (!s.branchPay || typeof s.branchPay !== 'object' || Array.isArray(s.branchPay)) s.branchPay = {};
+    return s.branchPay;
+  }
+  function branchPayOf(branchId) {
+    var id = branchId;
+    if (!id) {
+      var b = currentBranch();
+      id = b ? b.id : '';
+    }
+    if (!id) return normPay({});
+    return normPay(branchPayMap()[id]);
+  }
+  /* paySettings(지점id?) — 그 지점에 계좌·송금 정보가 하나라도 있으면 그 지점 값만 쓰고,
+     하나도 없으면 전체 기본값(pub.settings.pay)을 쓴다.
+     지점 계좌만 넣고 링크를 비워 둔 경우 전체 기본 송금 링크로 돈이 가면 안 되므로,
+     칸별로 섞지 않고 '지점 값이 있으면 지점 값 그대로' 원칙을 지킨다. */
+  function paySettings(branchId) {
+    var s = (state.pub && state.pub.settings) || {};
+    var branch = branchPayOf(branchId);
+    if (payFilled(branch)) return branch;
+    return normPay(s.pay);
   }
   function safeTransferLink(url) {
     var u = String(url || '').trim();
@@ -2737,18 +2824,18 @@ body.gate-locked .cart-bar{ display:none !important; }
     if (/[\s<>"']/.test(u)) return '';
     return u;
   }
-  function accountLine() {
-    var p = paySettings();
+  function accountLine(branchId) {
+    var p = paySettings(branchId);
     if (!p.account) return '';
     return (p.bank ? p.bank + ' ' : '') + p.account + (p.holder ? ' (예금주 ' + p.holder + ')' : '');
   }
-  function openTransferLink() {
-    var url = safeTransferLink(paySettings().link);
+  function openTransferLink(branchId) {
+    var url = safeTransferLink(paySettings(branchId).link);
     if (!url) { toast('송금 링크가 https:// 주소가 아닙니다. 설정에서 확인해 주세요.'); return; }
     try { if (typeof window !== 'undefined' && window.open) window.open(url, '_blank', 'noopener'); } catch (e) { /* noop */ }
   }
-  function copyAccount() {
-    var p = paySettings();
+  function copyAccount(branchId) {
+    var p = paySettings(branchId);
     if (!p.account) return;
     var digits = p.account.replace(/[^0-9]/g, '') || p.account;
     copyText(digits).then(function (ok) {
@@ -2756,20 +2843,21 @@ body.gate-locked .cart-bar{ display:none !important; }
       else showCopyFallback(p.account);
     });
   }
-  function payBlockHTML() {
-    var p = paySettings();
+  function payBlockHTML(branchId) {
+    var p = paySettings(branchId);
     var link = safeTransferLink(p.link);
     if (!p.account && !link) return '';
+    var brAttr = branchId ? ' data-br="' + esc(branchId) + '"' : '';
     var html = '<div class="rc-pay">';
     if (p.account) {
       html += '<div class="rc-pay-row"><span class="k">입금 계좌</span>' +
         '<span class="v">' + esc((p.bank ? p.bank + ' ' : '') + p.account) + (p.holder ? ' <em>예금주 ' + esc(p.holder) + '</em>' : '') + '</span>' +
-        '<button type="button" class="btn xs" data-act="rc:copyacct">계좌번호 복사</button></div>';
+        '<button type="button" class="btn xs" data-act="rc:copyacct"' + brAttr + '>계좌번호 복사</button></div>';
     }
     if (link) {
       html += '<div class="rc-pay-row"><span class="k">송금 링크</span>' +
         '<span class="v link">' + esc(link) + '</span>' +
-        '<button type="button" class="btn xs gold" data-act="rc:openlink">송금 링크로 바로 보내기</button></div>';
+        '<button type="button" class="btn xs gold" data-act="rc:openlink"' + brAttr + '>송금 링크로 바로 보내기</button></div>';
     }
     html += '</div>';
     return html;
@@ -2801,11 +2889,11 @@ body.gate-locked .cart-bar{ display:none !important; }
     if (c.phone) lines.push('연락처: ' + c.phone);
     if (c.address) lines.push('배송지: ' + c.address);
     if (c.memo) lines.push('메모: ' + String(c.memo).replace(/\n/g, ' '));
-    var pay = paySettings();
+    var pay = paySettings(order.branchId);
     var link = safeTransferLink(pay.link);
     if (pay.account || link) {
       lines.push('------------------------------');
-      if (pay.account) lines.push('입금 계좌: ' + accountLine());
+      if (pay.account) lines.push('입금 계좌: ' + accountLine(order.branchId));
       if (link) lines.push('송금 링크: ' + link);
     }
     lines.push('------------------------------');
@@ -2818,10 +2906,10 @@ body.gate-locked .cart-bar{ display:none !important; }
     var items = (order && order.items) || [];
     var first = items.length ? items[0].name : '';
     var more = items.length > 1 ? ' 외 ' + (items.length - 1) + '건' : '';
-    var pay = paySettings();
+    var pay = paySettings(order.branchId);
     var link = safeTransferLink(pay.link);
     var payTail = '';
-    if (pay.account) payTail += '\n입금 ' + accountLine();
+    if (pay.account) payTail += '\n입금 ' + accountLine(order.branchId);
     if (link) payTail += '\n' + link;
     return '[' + shop + (order && order.branchName ? ' ' + order.branchName : '') + '] 주문 ' + (order.no || '') + '\n' +
       first + more + '\n합계 ' + fmtWon(order.total) + ' / ' + paymentLabel(order.payment) + payTail;
@@ -2981,7 +3069,15 @@ body.gate-locked .cart-bar{ display:none !important; }
     var i;
     for (i = 0; i < list.length; i++) if (normBranchKey(list[i].id) === k) return list[i];
     for (i = 0; i < list.length; i++) if (normBranchKey(list[i].name) === k) return list[i];
-    // '다시봄 동탄점'처럼 가게 이름을 붙여 보낸 링크도 받아 준다
+    /* 옛 지점 이름 별칭 — 이름을 바꾸기 전에 나눠 준 링크(?branch=동탄점·?branch=용인 처인점)도
+       같은 지점으로 연다. 같은 이름의 지점을 사용자가 따로 만들었으면 위의 이름 일치가 먼저 이긴다. */
+    for (i = 0; i < BRANCH_ALIASES.length; i++) {
+      var alias = BRANCH_ALIASES[i];
+      var akey = normBranchKey(alias.key);
+      if (k !== akey && !(shop && k === normBranchKey(shop + alias.key))) continue;
+      for (var j = 0; j < list.length; j++) if (list[j] && list[j].id === alias.id) return list[j];
+    }
+    // '다시봄 강화점'처럼 가게 이름을 붙여 보낸 링크도 받아 준다
     if (shop) {
       for (i = 0; i < list.length; i++) {
         if (normBranchKey(shop + list[i].name) === k) return list[i];
@@ -3834,7 +3930,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       (int(o.discount && o.discount.amount) > 0 ? '<div class="r"><span>할인</span><span>-' + fmtWon(o.discount.amount) + '</span></div>' : '') +
       '<div class="r total"><span>합계</span><span>' + fmtWon(o.total) + '</span></div>' +
       '</div>' +
-      payBlockHTML() +
+      payBlockHTML(o.branchId) +
       (o.customer && o.customer.memo ? '<div class="rc-foot" style="text-align:left">메모: ' + nl2br(o.customer.memo) + '</div>' : '') +
       '<div class="rc-foot">다시봄 · 텔로미어 라이프스타일 &amp; 데일리 셀 케어<br>이용해 주셔서 감사합니다.</div>' +
       '</div>';
@@ -3949,7 +4045,7 @@ body.gate-locked .cart-bar{ display:none !important; }
     y += 26;
 
     /* 입금 계좌 · 송금 링크 — 좁은 폭에서는 라벨 아래에 값을 쌓는다 */
-    var pay = paySettings();
+    var pay = paySettings(o.branchId);
     var link = safeTransferLink(pay.link);
     if (pay.account || link) {
       var rows = (pay.account ? 1 : 0) + (link ? 1 : 0);
@@ -3958,7 +4054,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       var ty = y + 22;
       if (pay.account) {
         text(pad + 14, ty, '입금 계좌', 10.5, '#8B7A94', 'bold');
-        text(pad + 14, ty + 17, clipText(accountLine(), 38), 12, '#3D2F45', 'bold');
+        text(pad + 14, ty + 17, clipText(accountLine(o.branchId), 38), 12, '#3D2F45', 'bold');
         ty += 38;
       }
       if (link) {
@@ -4211,11 +4307,11 @@ body.gate-locked .cart-bar{ display:none !important; }
       '<tr class="total"><td>합계</td><td class="num">' + fmtWon(o.total) + '</td></tr>' +
       '</tbody></table>' +
       (function () {
-        var pay = paySettings();
+        var pay = paySettings(o.branchId);
         var link = safeTransferLink(pay.link);
         if (!pay.account && !link) return '';
         return '<table><tbody>' +
-          (pay.account ? '<tr><th style="width:90px">입금 계좌</th><td>' + esc(accountLine()) + '</td></tr>' : '') +
+          (pay.account ? '<tr><th style="width:90px">입금 계좌</th><td>' + esc(accountLine(o.branchId)) + '</td></tr>' : '') +
           (link ? '<tr><th>송금 링크</th><td>' + esc(link) + '</td></tr>' : '') +
           '</tbody></table>';
       })() +
@@ -5770,8 +5866,14 @@ body.gate-locked .cart-bar{ display:none !important; }
   /* ============ 5-2) 설정 ============ */
   function settingsHTML() {
     var s = state.pub.settings;
-    var pay = paySettings();
+    var pay = normPay(s.pay);   // 전체 기본값 — 지점별 값이 없는 지점에 쓰인다
     var sl = sellerAuth();
+    /* 지점별 계좌 편집 — 고른 지점을 state.ui 에 기억해 다시 그려도 그대로 둔다 */
+    var payBrId = state.ui.payBranchId && branchById(state.ui.payBranchId) ? state.ui.payBranchId : ((currentBranch() || {}).id || '');
+    if (!branchById(payBrId)) payBrId = (branchList()[0] || {}).id || '';
+    state.ui.payBranchId = payBrId;
+    var payBr = branchPayOf(payBrId);
+    var payBrName = (branchById(payBrId) || {}).name || '';
     var branchRows = branchList().map(function (b) {
       var own = hasBranchPassword(b.id);
       return '<tr><td class="nm">' + esc((s.shopName || '다시봄') + ' ' + b.name) + '</td>' +
@@ -5802,7 +5904,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       '<div style="display:flex;justify-content:flex-end;margin-top:10px"><button type="button" class="btn primary sm" data-act="set:save">저장</button></div>' +
       '</div>' +
 
-      '<div class="panel"><div class="panel-head"><h2>입금 계좌 · 송금 링크</h2><span class="hint">주문 확인서와 카톡·문자 복사본에 그대로 표시됩니다.</span></div>' +
+      '<div class="panel"><div class="panel-head"><h2>전체 기본 입금 계좌 · 송금 링크</h2><span class="hint">지점별 계좌를 넣지 않은 지점에 쓰입니다.</span></div>' +
       '<div class="form-grid">' +
       '<div class="field"><label for="stBank">은행명</label><input type="text" id="stBank" value="' + esc(pay.bank) + '" placeholder="예: 국민은행"></div>' +
       '<div class="field"><label for="stAccount">계좌번호</label><input type="text" id="stAccount" inputmode="numeric" value="' + esc(pay.account) + '" placeholder="예: 123-45-6789012"></div>' +
@@ -5813,12 +5915,40 @@ body.gate-locked .cart-bar{ display:none !important; }
       '<div style="display:flex;justify-content:flex-end;margin-top:10px"><button type="button" class="btn primary sm" data-act="set:save">저장</button></div>' +
       '</div>' +
 
+      '<div class="panel"><div class="panel-head"><h2>지점별 입금 계좌 · 송금 링크</h2><span class="hint">지점마다 다른 계좌를 쓰면 여기서 넣습니다.</span></div>' +
+      '<div class="field" style="max-width:340px"><label for="stPayBranch">지점 선택</label>' +
+      '<select id="stPayBranch">' + branchList().map(function (b) {
+        return '<option value="' + esc(b.id) + '"' + (b.id === payBrId ? ' selected' : '') + '>' + esc((s.shopName || '다시봄') + ' ' + b.name) + (payFilled(branchPayOf(b.id)) ? ' · 계좌 있음' : ' · 전체 기본값') + '</option>';
+      }).join('') + '</select></div>' +
+      '<div class="form-grid" style="margin-top:10px">' +
+      '<div class="field"><label for="stBrBank">은행명</label><input type="text" id="stBrBank" value="' + esc(payBr.bank) + '" placeholder="' + esc(pay.bank || '예: 국민은행') + '"></div>' +
+      '<div class="field"><label for="stBrAccount">계좌번호</label><input type="text" id="stBrAccount" inputmode="numeric" value="' + esc(payBr.account) + '" placeholder="' + esc(pay.account || '예: 123-45-6789012') + '"></div>' +
+      '<div class="field"><label for="stBrHolder">예금주</label><input type="text" id="stBrHolder" value="' + esc(payBr.holder) + '" placeholder="' + esc(pay.holder || '예: 예금주 성함') + '"></div>' +
+      '<div class="field"><label for="stBrPayLink">간편 송금 링크 (https://)</label><input type="url" id="stBrPayLink" value="' + esc(payBr.link) + '" placeholder="' + esc(pay.link || 'https://toss.me/...') + '"></div>' +
+      '</div>' +
+      '<p class="hint" style="margin-top:8px"><b>' + esc(payBrName || '이 지점') + '</b>의 계좌·송금 정보를 하나라도 넣으면 이 지점 영수증·확인서·카톡 복사본은 <b>이 지점 값만</b> 씁니다(전체 기본값과 섞지 않음). 네 칸을 모두 비우면 다시 전체 기본값을 씁니다.</p>' +
+      '<div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:10px">' +
+      (payFilled(payBr) ? '<button type="button" class="btn sm danger" data-act="set:paybrclear" data-id="' + esc(payBrId) + '">이 지점 계좌 비우기</button>' : '') +
+      '<button type="button" class="btn primary sm" data-act="set:paybrsave">이 지점 계좌 저장</button></div>' +
+      '<div class="table-wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>지점</th><th>입금 계좌</th><th>송금 링크</th><th>관리</th></tr></thead><tbody>' +
+      branchList().map(function (b) {
+        var bp = branchPayOf(b.id);
+        var own = payFilled(bp);
+        return '<tr><td class="nm">' + esc((s.shopName || '다시봄') + ' ' + b.name) + '</td>' +
+          '<td>' + (own ? esc((bp.bank ? bp.bank + ' ' : '') + bp.account) + (bp.holder ? ' <span class="hint">(' + esc(bp.holder) + ')</span>' : '') : '<span class="hint">전체 기본값</span>') + '</td>' +
+          '<td>' + (bp.link ? '<span class="badge b">링크 있음</span>' : '<span class="hint">—</span>') + '</td>' +
+          '<td style="white-space:nowrap"><button type="button" class="btn xs" data-act="set:paybrpick" data-id="' + esc(b.id) + '">편집</button>' +
+          (own ? ' <button type="button" class="btn xs danger" data-act="set:paybrclear" data-id="' + esc(b.id) + '">비우기</button>' : '') + '</td></tr>';
+      }).join('') +
+      '</tbody></table></div>' +
+      '</div>' +
+
       '<div class="panel"><div class="panel-head"><h2>지점 관리</h2><span class="hint">주문·영수증·정산에 이 이름이 표시됩니다.</span>' +
       '<span class="spacer"></span><button type="button" class="btn sm" data-act="br:add">+ 지점 추가</button></div>' +
       '<div class="table-wrap"><table class="tbl"><thead><tr><th>지점명</th><th>유형</th><th>기본</th><th>판매원 비번</th><th>접속 링크</th><th>관리</th></tr></thead><tbody>' +
       (branchRows || '<tr><td colspan="6" class="tbl-empty">등록된 지점이 없습니다.</td></tr>') +
       '</tbody></table></div>' +
-      '<p class="hint" style="margin-top:8px">예: 본점, 동탄점, 용인 처인점, 화성 1호점, 온라인몰 — 유형이 “온라인”인 지점을 고르면 주문 채널도 온라인으로 바뀝니다. <b>링크 복사</b>를 누르면 <b>?branch=지점명</b> 주소가 복사되어 지점별로 그대로 나눠 줄 수 있습니다.</p>' +
+      '<p class="hint" style="margin-top:8px">예: 본점, 강화점, 용인본점, 화성 1호점, 온라인몰 — 유형이 “온라인”인 지점을 고르면 주문 채널도 온라인으로 바뀝니다. <b>링크 복사</b>를 누르면 <b>?branch=지점명</b> 주소가 복사되어 지점별로 그대로 나눠 줄 수 있습니다.</p>' +
       '</div>' +
 
       '<div class="panel"><div class="panel-head"><h2>판매원 오픈 잠금</h2>' +
@@ -5870,17 +6000,50 @@ body.gate-locked .cart-bar{ display:none !important; }
     renderAdmin();
   }
 
+  /* 지점별 입금 계좌 저장 — 빈 칸을 모두 지우면 그 지점 값은 없애고 전체 기본값으로 돌린다. */
+  function saveBranchPay() {
+    var id = (($('#stPayBranch') && val('#stPayBranch')) || state.ui.payBranchId || '').trim();
+    var b = branchById(id);
+    if (!b) { toast('지점을 먼저 고르세요.'); return; }
+    var linkRaw = val('#stBrPayLink').trim();
+    var pay = normPay({
+      bank: val('#stBrBank'),
+      account: val('#stBrAccount'),
+      holder: val('#stBrHolder'),
+      link: linkRaw
+    });
+    var map = branchPayMap();
+    if (payFilled(pay)) map[id] = pay; else delete map[id];
+    state.ui.payBranchId = id;
+    savePub();
+    if (linkRaw && !safeTransferLink(linkRaw)) toast('송금 링크는 https:// 주소만 사용할 수 있습니다. 계좌 안내는 저장했습니다.');
+    else if (payFilled(pay)) toast(b.name + ' 계좌를 저장했습니다.');
+    else toast(b.name + ' 전용 계좌를 비우고 전체 기본값을 쓰게 했습니다.');
+    renderAdminTab();
+  }
+  /* 그 지점 전용 계좌 비우기 — 전체 기본값으로 되돌린다 */
+  function clearBranchPay(id) {
+    var b = branchById(id);
+    if (!b) return;
+    if (!window.confirm('"' + b.name + '" 지점의 전용 계좌·송금 링크를 지울까요?\n지운 뒤에는 전체 기본 결제 안내를 씁니다.')) return;
+    delete branchPayMap()[id];
+    state.ui.payBranchId = id;
+    savePub();
+    toast(b.name + ' 전용 계좌를 지웠습니다. 전체 기본값을 씁니다.');
+    renderAdminTab();
+  }
+
   function openBranchForm(id) {
     var b = id ? branchById(id) : null;
     openModal('<div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="bfTitle">' +
       '<div class="modal-head"><h2 id="bfTitle">' + (b ? '지점 수정' : '지점 추가') + '</h2>' +
       '<button type="button" class="icon-btn" data-act="modal:close" aria-label="닫기">✕</button></div>' +
       '<div class="modal-body">' +
-      '<div class="field"><label for="bfName">지점명</label><input type="text" id="bfName" value="' + esc(b ? b.name : '') + '" placeholder="예: 동탄점"></div>' +
+      '<div class="field"><label for="bfName">지점명</label><input type="text" id="bfName" value="' + esc(b ? b.name : '') + '" placeholder="예: 강화점"></div>' +
       '<div class="field" style="margin-top:10px"><label for="bfType">유형</label>' +
       '<select id="bfType"><option value="offline"' + (!b || b.type !== 'online' ? ' selected' : '') + '>매장(오프라인)</option>' +
       '<option value="online"' + (b && b.type === 'online' ? ' selected' : '') + '>온라인</option></select></div>' +
-      '<p class="hint" style="margin-top:8px">가게 이름과 함께 표시됩니다. 예: ' + esc((state.pub.settings.shopName || '다시봄') + ' ') + '동탄점</p>' +
+      '<p class="hint" style="margin-top:8px">가게 이름과 함께 표시됩니다. 예: ' + esc((state.pub.settings.shopName || '다시봄') + ' ') + '강화점</p>' +
       '</div>' +
       '<div class="modal-foot"><button type="button" class="btn" data-act="modal:close">취소</button><span class="grow"></span>' +
       '<button type="button" class="btn primary" data-act="br:save" data-id="' + esc(b ? b.id : '') + '">저장</button></div>' +
@@ -5918,6 +6081,7 @@ body.gate-locked .cart-bar{ display:none !important; }
     if (state.pub.settings.defaultBranchId === id) state.pub.settings.defaultBranchId = state.pub.settings.branches[0].id;
     if (state.pub.settings.currentBranchId === id) state.pub.settings.currentBranchId = state.pub.settings.defaultBranchId;
     dropBranchSellerPin(id);   // 지점 전용 비밀번호 해시도 함께 정리
+    if (state.pub.settings.branchPay && state.pub.settings.branchPay[id]) delete state.pub.settings.branchPay[id];   // 지점 전용 계좌도 정리
     savePub();
     renderAdmin();
     renderCustomer();
@@ -6269,8 +6433,8 @@ body.gate-locked .cart-bar{ display:none !important; }
         case 'sync:pushStock': pushStockAction(); break;
         case 'sync:pullStock': pullStockAction(); break;
         case 'set:save': saveSettings(); break;
-        case 'rc:copyacct': copyAccount(); break;
-        case 'rc:openlink': openTransferLink(); break;
+        case 'rc:copyacct': copyAccount(el.getAttribute('data-br') || undefined); break;
+        case 'rc:openlink': openTransferLink(el.getAttribute('data-br') || undefined); break;
         case 'set:pin': openPinChange(); break;
         case 'set:pinSave': savePinChange(); break;
         case 'seller:ok': submitSellerPin(); break;
@@ -6281,6 +6445,9 @@ body.gate-locked .cart-bar{ display:none !important; }
         case 'set:brsellerSave': saveBranchSellerPin(id); break;
         case 'set:brsellerClear': clearBranchSellerPin(id); break;
         case 'set:brurl': copyBranchUrl(id); break;
+        case 'set:paybrsave': saveBranchPay(); break;
+        case 'set:paybrclear': clearBranchPay(id); break;
+        case 'set:paybrpick': state.ui.payBranchId = id; renderAdminTab(); break;
         case 'set:backup': exportBackup(); break;
         case 'set:restore': restoreBackup(); break;
         case 'set:seed': seedAgain(); break;
@@ -6403,6 +6570,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       else if (t.id === 'stockState') { state.ui.stockState = t.value; renderAdminTab(); }
       else if (t.id === 'stockHistBranch') { state.ui.stockHistBranch = t.value; renderAdminTab(); }
       else if (t.id === 'stockHistType') { state.ui.stockHistType = t.value; renderAdminTab(); }
+      else if (t.id === 'stPayBranch') { state.ui.payBranchId = t.value; renderAdminTab(); }
       else if (t.id === 'sfBranch' || t.id === 'sfProduct') { updateStockFormNow(); }
       else if (t.id === 'autoSync') {
         state.pub.settings.autoSync = !!t.checked;
@@ -6543,12 +6711,16 @@ body.gate-locked .cart-bar{ display:none !important; }
       orderNo: orderNo,
       lineSections: lineSections, catOrder: CAT_ORDER, lineCats: CAT_ORDER, seedOrder: SEED_ORDER, reorderSeedProducts: reorderSeedProducts,
       saveSettings: saveSettings, paySettings: paySettings, safeTransferLink: safeTransferLink, payBlockHTML: payBlockHTML,
+      branchPayMap: branchPayMap, branchPayOf: branchPayOf, payFilled: payFilled, saveBranchPay: saveBranchPay,
+      clearBranchPay: clearBranchPay, accountLine: accountLine, buildReceiptText: buildReceiptText, buildShortText: buildShortText,
       mergeSeedProducts: mergeSeedProducts, mergeInfo: function () { return mergeInfo; }, telomereSVG: telomereSVG, phSVG: phSVG,
       mergeDefaultBranches: mergeDefaultBranches, seedBranchInventory: seedBranchInventory,
       fillBranchBaseStock: fillBranchBaseStock, branchStockUntouched: branchStockUntouched,
       branchMergeInfo: function () { return branchMergeInfo; }, branchSeedVersion: BRANCH_SEED_VERSION,
+      renameDefaultBranches: renameDefaultBranches, branchRenameInfo: function () { return branchRenameInfo; },
+      branchRenameVersion: BRANCH_RENAME_VERSION, branchRenames: BRANCH_RENAMES, branchAliases: BRANCH_ALIASES,
       receiptCanvasSpec: receiptCanvasSpec, drawReceiptCanvas: drawReceiptCanvas, receiptImageName: receiptImageName,
-      openOrderView: openOrderView, openBranchForm: openBranchForm,
+      openOrderView: openOrderView, openBranchForm: openBranchForm, deleteBranch: deleteBranch,
       openPinGate: openPinGate, openPinChange: openPinChange,
       /* 판매원 오픈 잠금 */
       sellerAuth: sellerAuth, isSellerUnlocked: isSellerUnlocked, sellerLocked: sellerLocked,
