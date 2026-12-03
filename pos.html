@@ -461,6 +461,9 @@ img{ max-width:100%; }
 .detail-price{ display:flex; align-items:baseline; gap:7px; }
 .detail-price b{ font-size:28px; font-weight:800; letter-spacing:-.045em; color:var(--brand); }
 .detail-price span{ font-size:12px; color:var(--muted); font-weight:700; }
+.detail-maker{ display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; font-size:12.5px; color:var(--ink-2); margin-top:2px; }
+.detail-maker span{ font-size:11px; font-weight:700; color:var(--muted); letter-spacing:.02em; border:1px solid var(--line-2); border-radius:999px; padding:2px 8px; }
+.detail-maker b{ font-weight:700; color:var(--ink); }
 .dsec{ border-top:1px solid var(--line); padding-top:14px; }
 .dsec h3{
   font-size:12px; color:var(--brand-2); letter-spacing:.02em;
@@ -1534,8 +1537,10 @@ body.gate-locked .cart-bar{ display:none !important; }
      4: 세대 3 이하 저장소에 남아 있던 옛 카테고리 이름(오메가3·유산균·비타민·미네랄·홍삼·인삼 등)을
         지우고, 기본 품목의 카테고리를 라인 6종으로 일괄 갱신 + 진열 순서 재정돈
      5: 주문번호 DB-YYMMDD-001 순번 정리 / 6: 지점별 재고(inventory)·입출고 이력(stockLogs) 구조 추가 /
-     7: BV 배지가 찍힌 세트 상품 대표 이미지 6종을 편집본(img/ 로컬)으로 교체) */
-  var SEED_VERSION = 7;
+     7: BV 배지가 찍힌 세트 상품 대표 이미지 6종을 편집본(img/ 로컬)으로 교체 /
+     8: 전 품목 제조사(manufacturer) 추가 + 케어세르브 웨이브 플러스의 '의료기기' 표시 제거
+        (카테고리 '웰니스 기기'로 이동, 포인트·주의사항 문구 교체) */
+  var SEED_VERSION = 8;
 
   /* BV 배지가 있던 옛 대표 이미지 주소 — 이미 기기에 저장된 품목도 한 번만 편집본으로 바꾼다 */
   var BV_OLD_IMG = {
@@ -1598,8 +1603,9 @@ body.gate-locked .cart-bar{ display:none !important; }
     return stockTypeMeta(log.type).label;
   }
 
-  /* 고객 화면 카테고리 — 지쿱 제품 라인 6종. 칩과 '전체' 보기 섹션의 순서가 이 순서를 따른다. */
-  var CAT_ORDER = ['텔로메라', '제너럴 밸런스', '디엘릭서', '씨케이·활력', '지쿱카페', '의료기기'];
+  /* 고객 화면 카테고리 — 지쿱 제품 라인 7종. 칩과 '전체' 보기 섹션의 순서가 이 순서를 따른다.
+     '웰니스 기기'는 의료기기로 등록·표시하지 않는 홈 케어 기기(케어세르브 웨이브 플러스) 자리다. */
+  var CAT_ORDER = ['텔로메라', '제너럴 밸런스', '디엘릭서', '씨케이·활력', '지쿱카페', '의료기기', '웰니스 기기'];
 
   /* 품목 진열 순서 — 라인별로 묶고, 각 라인 안은 대표 상품 → 세트 → 단품.
      품목을 추가하면 이 목록에도 넣어야 순서가 흩어지지 않는다. */
@@ -1615,8 +1621,10 @@ body.gate-locked .cart-bar{ display:none !important; }
     'p-ck', 'p-activeds',
     /* 지쿱카페 (2) */
     'p-cafe3in1', 'p-cafeblack',
-    /* 의료기기 (4, 노출 3) */
-    'p-lapy-v', 'p-wave-plus', 'p-ace-pad', 'p-body-change'
+    /* 의료기기 (3, 노출 2) */
+    'p-lapy-v', 'p-ace-pad', 'p-body-change',
+    /* 웰니스 기기 (1) — 의료기기 아님 */
+    'p-wave-plus'
   ];
   function seedRank(id) {
     var i = SEED_ORDER.indexOf(id);
@@ -1629,6 +1637,7 @@ body.gate-locked .cart-bar{ display:none !important; }
     var rows = [
       {
         id: 'p-telomera', name: '텔로메라 정', category: '텔로메라', price: 299000,
+        manufacturer: '제너럴바이오(주)',
         summary: '나이아신 120mgNE · 1일 2회, 1회 2정 (600mg × 120정, 30일분)',
         points: [
           '1일 2회, 1회 2정을 물과 함께 섭취하는 정제형',
@@ -1643,6 +1652,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-telomera-gk', name: '텔로메라 지케이(GK)', category: '텔로메라', price: 297000,
+        manufacturer: '(주)씨엘팜',
         summary: '입안에서 녹는 필름형 · 654mg × 60매',
         points: [
           '물 없이 꺼내어 천천히 녹여 먹는 필름 제형',
@@ -1657,12 +1667,13 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-telomera-set4', name: '텔로메라 4종 세트', category: '텔로메라', price: 355500,
+        manufacturer: '제너럴바이오(주)',
         summary: '부스터 120mL · 세럼 50mL · 크림 50g · 미스트 80mL 4종 구성 (미백·주름개선 기능성)',
         points: [
           '미스트 → 부스터 → 세럼 → 크림, 바르는 텔로메라 4단계 루틴 한 번에 구성',
           '부스터 120mL · 세럼 50mL · 크림 50g · 미스트 80mL',
           '구성품 모두 미백·주름개선 2중 기능성 화장품(정보고시 기준)',
-          '제조일로부터 24개월 · 제조·판매 제너럴바이오(주)'
+          '제조일로부터 24개월 · 제조원 제너럴바이오(주)'
         ],
         ingredients: '구성품(텔로메라 미스트·부스터·세럼·크림)별 전성분은 각 단품 정보고시를 따릅니다. 공통 핵심 성분: 나이아신아마이드, 판테놀, 베타인, 구실사리추출물, 삼줄기·삼뿌리추출물, 히알루론산, 세라마이드, 아데노신. 기능성: 미백, 주름개선 2중 기능성 화장품.',
         usage: '세안 후 미스트 → 부스터 → 세럼 → 크림 순서로 사용합니다. 각 단계는 적당량을 얼굴과 목 전체에 고르게 펴 바릅니다.',
@@ -1671,12 +1682,13 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-telomera-set3', name: '텔로메라 3종 세트', category: '텔로메라', price: 298000,
+        manufacturer: '제너럴바이오(주)',
         summary: '부스터 120mL · 세럼 50mL · 크림 50g 3종 구성 (미백·주름개선 기능성)',
         points: [
           '부스터 → 세럼 → 크림, 바르는 텔로메라 3단계 루틴 구성',
           '부스터 120mL · 세럼 50mL · 크림 50g',
           '구성품 모두 미백·주름개선 2중 기능성 화장품(정보고시 기준)',
-          '제조일로부터 24개월 · 제조·판매 제너럴바이오(주)'
+          '제조일로부터 24개월 · 제조원 제너럴바이오(주)'
         ],
         ingredients: '구성품(텔로메라 부스터·세럼·크림)별 전성분은 각 단품 정보고시를 따릅니다. 공통 핵심 성분: 나이아신아마이드, 판테놀, 베타인, 구실사리추출물, 삼줄기·삼뿌리추출물, 히알루론산, 세라마이드, 아데노신. 기능성: 미백, 주름개선 2중 기능성 화장품.',
         usage: '세안 후 부스터 → 세럼 → 크림 순서로 사용합니다. 각 단계는 적당량을 얼굴과 목 전체에 고르게 펴 바릅니다.',
@@ -1685,6 +1697,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-telomera-pouch', name: '텔로메라 3종(3ml) 파우치 세트', category: '텔로메라', price: 84000,
+        manufacturer: '제너럴바이오(주)',
         summary: '부스터 3mL×10 · 세럼 3mL×10 · 크림 3g×10 파우치 구성 (휴대·체험용)',
         points: [
           '한 번 쓸 양씩 소분된 파우치 — 여행·체험용으로 쓰기 좋은 구성',
@@ -1699,6 +1712,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-telomera-mist', name: '텔로메라 미스트', category: '텔로메라', price: 59000,
+        manufacturer: '제너럴바이오(주)',
         summary: '초미세 안개 분사 안티에이징 미스트 · 80mL (미백·주름개선 기능성)',
         points: [
           '세안 직후 10~20cm 거리에서 눈을 감고 4~5회 분사하는 워터 타입 미스트',
@@ -1713,6 +1727,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-telomera-booster', name: '텔로메라 부스터', category: '텔로메라', price: 86000,
+        manufacturer: '제너럴바이오(주)',
         summary: '바르는 텔로메라 루틴의 첫 단계 · 120mL (미백·주름개선 기능성)',
         points: [
           '세안 후 첫 단계에서 2~3방울, 물처럼 가볍게 스며드는 워터 제형',
@@ -1727,6 +1742,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-telomera-serum', name: '텔로메라 세럼', category: '텔로메라', price: 95000,
+        manufacturer: '제너럴바이오(주)',
         summary: '영양과 광채를 채우는 고기능 앰플 세럼 · 50mL (미백·주름개선 기능성)',
         points: [
           '부스터 다음 단계에서 적당량을 얼굴과 목 전체에 펴 바르는 앰플 세럼',
@@ -1741,6 +1757,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-telomera-cream', name: '텔로메라 크림', category: '텔로메라', price: 117000,
+        manufacturer: '제너럴바이오(주)',
         summary: '고밀도 리프팅 보습 크림 · 50g (미백·주름개선 기능성)',
         points: [
           '부스터·세럼 다음 마지막 단계에서 얼굴과 목 전체에 펴 바르는 고밀도 크림',
@@ -1755,6 +1772,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-elixir-purple', name: '지쿱 디엘릭서 퍼플', category: '디엘릭서', price: 149000,
+        manufacturer: '제너럴바이오(주)',
         summary: '레스베라트롤 배합 액상 스틱 · 15mL × 30포 (450mL)',
         points: [
           '적포도·석류 농축액에 호장뿌리추출분말·포도추출분말 배합',
@@ -1769,6 +1787,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-calcium', name: '제너럴 밸런스 칼슘마그네슘', category: '제너럴 밸런스', price: 39000,
+        manufacturer: '제너럴바이오(주)',
         summary: '칼슘 450mg · 마그네슘 225mg · 비타민D 10µg (600mg × 240정, 60일분)',
         points: [
           '칼슘 : 마그네슘 2 : 1 배합',
@@ -1783,6 +1802,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-vitc', name: '제너럴 밸런스 비타민C', category: '제너럴 밸런스', price: 18000,
+        manufacturer: '제너럴바이오(주)',
         summary: '비타민C 800mg · 1일 2회, 1회 1정 (600mg × 60정)',
         points: [
           '1일 섭취량 2정 기준 비타민C 800mg(영양성분기준치 800%)',
@@ -1797,6 +1817,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-probio', name: '제너럴 밸런스 프로바이오틱스 플러스', category: '제너럴 밸런스', price: 43000,
+        manufacturer: '제너럴바이오(주)',
         summary: '50억 CFU · 11종 혼합균주 (2g × 30포)',
         points: [
           '1일 섭취량 기준 50억 CFU 보장',
@@ -1811,6 +1832,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-rtg', name: '제너럴 밸런스 알티지 플러스', category: '제너럴 밸런스', price: 59000,
+        manufacturer: '제너럴바이오(주) · 위탁제조 (주)한국씨엔에스팜',
         summary: 'EPA+DHA 900mg + 비타민 11종 · 미네랄 2종 (1,000mg × 60캡슐)',
         points: [
           'rTG형 오메가3(EPA 및 DHA 함유 유지) 900mg',
@@ -1825,6 +1847,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-lutein', name: '제너럴 밸런스 루테인지아잔틴', category: '제너럴 밸런스', price: 63000,
+        manufacturer: '(주)노바렉스 2공장',
         summary: '루테인·지아잔틴 20mg · 1일 1캡슐 (500mg × 90캡슐, 90일분)',
         points: [
           '루테인 18.182mg + 지아잔틴 1.818mg = 20mg',
@@ -1839,6 +1862,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-milk', name: '제너럴 밸런스 밀크씨슬', category: '제너럴 밸런스', price: 59000,
+        manufacturer: '제너럴바이오(주)',
         summary: '실리마린 130mg · 홍경천 로사빈 5mg (500mg × 120정, 60일분)',
         points: [
           '밀크씨슬추출물 실리마린 130mg',
@@ -1853,6 +1877,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-msm', name: '제너럴 밸런스 식물성 MSM', category: '제너럴 밸런스', price: 39000,
+        manufacturer: '제너럴바이오(주)',
         summary: '엠에스엠 1,960mg · 500mg × 120정 (30일분)',
         points: [
           '캐나다산 식물성 MSM 100%',
@@ -1867,6 +1892,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-msm-6', name: '[6개월] MSM세트', category: '제너럴 밸런스', price: 0,
+        manufacturer: '제너럴바이오(주)',
         summary: '식물성 MSM 6개 묶음 세트 · 소비자가 공식몰 비표시(확인 필요)',
         points: [
           '제너럴 밸런스 식물성 MSM 500mg × 120정 6개 구성',
@@ -1880,6 +1906,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-msm-12', name: '[12개월] MSM세트', category: '제너럴 밸런스', price: 0,
+        manufacturer: '제너럴바이오(주)',
         summary: '식물성 MSM 12개 묶음 세트 · 소비자가 공식몰 비표시(확인 필요)',
         points: [
           '제너럴 밸런스 식물성 MSM 500mg × 120정 12개 구성',
@@ -1893,6 +1920,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-activeds', name: '액티브DS 프로 플러스', category: '씨케이·활력', price: 82000,
+        manufacturer: '제너럴바이오(주)',
         summary: '단백질 12g · 135kcal 식사대용 쉐이크 · 750g (1회 35g)',
         points: [
           '1회(35g)당 단백질 12g · 135kcal · 식이섬유 함유',
@@ -1907,6 +1935,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-elixir-detox', name: '디엘릭서 디톡스 다이어트 세트', category: '디엘릭서', price: 0,
+        manufacturer: '제너럴바이오(주) · (주)희망그린식품',
         summary: '디엘릭서 4종 + 프로바이오틱스 + 액티브DS 6종 묶음 · 소비자가 비표시(확인 필요)',
         points: [
           '디엘릭서 그린·레드·브라운 효소·화이트 글로우 각 1개',
@@ -1921,6 +1950,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-ck', name: '씨케이 밸런스 파워 5vial', category: '씨케이·활력', price: 194000,
+        manufacturer: '제너럴바이오(주)',
         summary: '100% 국내산 인삼 발효추출분말 · 1g × 5vial',
         points: [
           '100% 국내산 인삼 발효추출분말',
@@ -1935,6 +1965,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-elixir-brown', name: '지쿱 디엘릭서 브라운 효소', category: '디엘릭서', price: 64000,
+        manufacturer: '제너럴바이오(주)',
         summary: '곡물·과채 발효 효소 스틱 · 3g × 30포 (90g)',
         points: [
           'α-아밀라아제 1포당 1,000,000 unit 표기',
@@ -1949,6 +1980,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-elixir-white', name: '지쿱 디엘릭서 화이트 글로우', category: '디엘릭서', price: 59000,
+        manufacturer: '제너럴바이오(주)',
         summary: '저분자 피쉬콜라겐 4,000mg · 6.5g × 30포',
         points: [
           '1포당 300달톤 저분자 콜라겐 4,000mg(제품 표기)',
@@ -1963,6 +1995,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-elixir-red', name: '지쿱 디엘릭서 레드', category: '디엘릭서', price: 98000,
+        manufacturer: '(주)희망그린식품',
         summary: '비타민B군 8종 고함량 · 11g × 30포 (330g)',
         points: [
           '비타민B1 50mg(기준치 4,167%) 등 B군 8종 배합',
@@ -1977,6 +2010,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-elixir-green', name: '지쿱 디엘릭서 그린', category: '디엘릭서', price: 68000,
+        manufacturer: '(주)희망그린식품',
         summary: '치커리뿌리·콤부차·애플사이다비니거 배합 · 10g × 30포 (300g)',
         points: [
           '치커리뿌리추출물(벨기에산) 기반',
@@ -1991,6 +2025,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-cafe3in1', name: '지쿱카페 게르마늄 3 In 1 커피', category: '지쿱카페', price: 52000,
+        manufacturer: '(주)루왁코리아',
         summary: '영지버섯 게르마늄 3in1 커피 · 12.4g × 30포 (372g)',
         points: [
           '브라질산 커피 12.87% + 영지버섯 자실체추출물',
@@ -2005,6 +2040,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-cafeblack', name: '지쿱카페 게르마늄 블랙', category: '지쿱카페', price: 29000,
+        manufacturer: '제너럴바이오(주)',
         summary: '영지버섯 게르마늄 블랙 커피 · 2g × 30포 (60g)',
         points: [
           '커피(네슬레 브랜딩, 외국산) + 영지버섯 자실체추출물',
@@ -2019,6 +2055,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-body-change', name: '지쿱 바디체인지', category: '의료기기', price: 0,
+        manufacturer: '(주)미가',
         summary: 'EMS 근육자극 방식 의료기기 3등급 · 소비자가 공식몰 비표시(품절)',
         points: [
           '식약처 3등급 의료기기 — 요실금 치료기(EMS 방식)',
@@ -2026,13 +2063,14 @@ body.gate-locked .cart-bar{ display:none !important; }
           '1~99단계 강도 조절 · 리모컨 · 충전식',
           '공식몰 상태가 \'품절\'이고 소비자가가 표시되지 않아 판매 화면에서 숨김'
         ],
-        ingredients: 'EMS(저주파) 자극 방식의 의료기기 3등급. 제조·판매 지쿱(주). 구성·허가번호 등 상세 고시는 공식몰 상품 페이지 확인 필요.',
+        ingredients: 'EMS(저주파) 자극 방식의 의료기기 3등급. 제조 (주)미가. 구성·허가번호 등 상세 고시는 공식몰 상품 페이지 확인 필요.',
         usage: '사용 전 사용설명서를 읽고, 프로그램(P)과 강도를 몸에 맞게 조절해 사용하십시오. 30분을 연속으로 사용하지 마십시오.',
         caution: '본 제품은 의약품이 아닌 의료기기입니다. 사용 전 사용설명서의 사용방법과 주의사항을 반드시 확인하십시오. 무리한 강도로 사용하지 말고, 사용 중 이상이 느껴지면 중단하고 전문가와 상담하십시오. 질환이 있거나 임신 중인 경우 사용 전 의사와 상담하십시오.',
         image: IMG.body, stock: 0, pv: '', visible: false, soldout: true
       },
       {
         id: 'p-lapy-v', name: '지쿱 라피 V', category: '의료기기', price: 2385000,
+        manufacturer: '제너럴바이오(주)',
         summary: '의료용 레이저·적외선 조사기 · 광원 408개 (의료기기 3등급)',
         points: [
           '650nm 저출력 레이저 18개 + 660nm LED + 870nm 적외선 LED, 총 408개 광원',
@@ -2047,6 +2085,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       },
       {
         id: 'p-ace-pad', name: '체외형의료용전극 (케어세르브 메카닉 겔 패드)', category: '의료기기', price: 44000,
+        manufacturer: '(주)바이오프로테크',
         summary: '체외형의료용전극 RG02 · 3set (1set 4개입) · 50×90mm',
         points: [
           '체외형의료용전극 RG02 · 의료기기 1등급(서울 제신 01-31호)',
@@ -2060,17 +2099,18 @@ body.gate-locked .cart-bar{ display:none !important; }
         image: IMG.pad, stock: 10, pv: ''
       },
       {
-        id: 'p-wave-plus', name: '케어세르브 웨이브 플러스', category: '의료기기', price: 2500000,
+        id: 'p-wave-plus', name: '케어세르브 웨이브 플러스', category: '웰니스 기기', price: 2500000,
+        manufacturer: '제너럴바이오(주)',
         summary: 'PEMF·테라헤르츠·LED 홈 웰니스 디바이스 · 30분 자동 타이머',
         points: [
           '펄스 전자기장(PEMF)·테라헤르츠·LED 에너지를 융합한 홈 케어 기기',
           '30분 자동 타이머 · LED 디스플레이 · 미끄럼 방지 설계',
-          '2025년 8월 미국 FDA 의료기기 등록(제조사 발표)',
+          '발을 올려 놓고 쓰는 홈 케어 방식 — 전원 연결 후 타이머로 사용',
           '상세 제품 고시는 공식몰 로그인 후 확인(비회원 비공개)'
         ],
-        ingredients: '구성·사용목적 등 상세 제품 고시는 공식몰에서 회원 로그인 후 확인할 수 있습니다(비회원에게는 상세 페이지가 열리지 않음). 판매 지쿱(주).',
+        ingredients: 'PEMF·테라헤르츠·LED를 융합한 가정용 웰니스 기기. 상세 제품 고시는 공식몰에서 회원 로그인 후 확인할 수 있습니다(비회원에게는 상세 페이지가 열리지 않음). 제조 제너럴바이오(주).',
         usage: '전원을 켜고 사용 부위에 맞춰 30분 타이머로 사용하십시오. 자세한 사용법은 제품과 함께 제공되는 사용설명서를 따르십시오.',
-        caution: '의료기기(웰니스 디바이스)입니다. 사용 전 사용설명서를 읽고, 질환이 있거나 임신 중인 경우 사용 전 의사와 상담하십시오. 사용 중 이상이 느껴지면 중단하십시오.',
+        caution: '홈 웰니스 디바이스입니다. 사용 전 사용설명서를 읽고, 질환이 있거나 임신 중인 경우 사용 전 전문가와 상담하십시오. 사용 중 이상이 느껴지면 중단하십시오.',
         image: IMG.wave, stock: 2, pv: ''
       }
     ];
@@ -2341,7 +2381,7 @@ body.gate-locked .cart-bar{ display:none !important; }
   }
 
   function mergeSeedProducts(pub, sec) {
-    var out = { added: 0, filled: 0, costs: 0, recat: 0, reordered: 0 };
+    var out = { added: 0, filled: 0, costs: 0, recat: 0, reordered: 0, maker: 0, wave: 0, newIds: [] };
     if (!pub || !Array.isArray(pub.products)) return out;
     var seeds = seedProducts();
     var costs = seedCosts(), examples = seedCostExample();
@@ -2365,6 +2405,7 @@ body.gate-locked .cart-bar{ display:none !important; }
           sp.sort = maxSort;
           pub.products.push(sp);
           out.added++;
+          out.newIds.push(sp.id);
           return;
         }
       }
@@ -2385,6 +2426,35 @@ body.gate-locked .cart-bar{ display:none !important; }
       if (!cur.category) { cur.category = sp.category; }
       else if (!byName && prevVer < SEED_VERSION && cur.category !== sp.category) {
         cur.category = sp.category; out.recat++;
+      }
+      /* 제조사 — 기본 품목에 없는 값만 채운다. 사용자가 직접 적은 제조사는 그대로 둔다. */
+      if (!cur.manufacturer && sp.manufacturer) { cur.manufacturer = sp.manufacturer; out.maker++; }
+      /* 케어세르브 웨이브 플러스 — 의료기기 표시를 지운 문구로 기존 기기에 저장된 값도 바꾼다(세대 8).
+         가격·노출·재고·정렬은 건드리지 않는다. */
+      if (!byName && sp.id === 'p-wave-plus' && prevVer < 8) {
+        cur.category = sp.category;
+        ['summary', 'ingredients', 'usage', 'caution'].forEach(function (k) { if (sp[k]) cur[k] = sp[k]; });
+        cur.points = sp.points;
+        out.wave++;
+      }
+      /* 예전 문구에 섞여 있던 '판매' 표기 정리 — 제조사만 남긴다(세대 8). */
+      if (!byName && prevVer > 0 && prevVer < SEED_VERSION) {
+        var SELLER_FIX = [
+          ['제조·판매 지쿱(주)', '제조 (주)미가'],
+          ['판매 지쿱(주)', ''],
+          ['제조·판매 제너럴바이오(주)', '제조원 제너럴바이오(주)']
+        ];
+        var fixText = function (txt) {
+          var s = String(txt);
+          SELLER_FIX.forEach(function (pair) { s = s.split(pair[0]).join(pair[1]); });
+          return s;
+        };
+        if (Array.isArray(cur.points)) {
+          cur.points = cur.points.map(function (x) { return fixText(x); });
+        }
+        ['ingredients', 'caution', 'summary'].forEach(function (k) {
+          if (typeof cur[k] === 'string' && cur[k]) cur[k] = fixText(cur[k]);
+        });
       }
       if (typeof cur.price !== 'number') cur.price = sp.price;
       if (cur.visible === undefined) cur.visible = true;
@@ -2537,7 +2607,7 @@ body.gate-locked .cart-bar{ display:none !important; }
        주문·지점·설정·품목/매입가는 그대로 두고, 지점별 재고(inventory)·입출고 이력(stockLogs)
        자리만 만들고 기존 품목 stock 값을 현재 재고의 시작값으로 넣는다. */
     if (prevSeedVer < SEED_VERSION || !pub.inventory || !Array.isArray(pub.stockLogs)) {
-      merge.stocked = seedStockStructures(pub);
+      merge.stocked = seedStockStructures(pub, merge.newIds);
     }
     /* 예전 버전에서 '취소 시 재고 복원됨'으로 표시해 둔 주문은 다시 복원하지 않는다. */
     (pub.orders || []).forEach(function (o) {
@@ -2729,9 +2799,14 @@ body.gate-locked .cart-bar{ display:none !important; }
     return n;
   }
   /* 재고 구조가 없는 저장소에 지점×품목 기록을 만들어 준다(기존 stock 값을 시작값으로). */
-  function seedStockStructures(pub) {
+  function seedStockStructures(pub, zeroNewIds) {
     var made = 0;
     if (!pub || typeof pub !== 'object') return 0;
+    /* 이 기기에 이미 재고 구조가 있던 경우에는 이번에 새로 붙은 품목의 재고를 0으로 시작한다.
+       (기존 품목의 재고·이력은 절대 건드리지 않는다) */
+    var hadInventory = !!(pub.inventory && typeof pub.inventory === 'object' && Object.keys(pub.inventory).length);
+    var zeroNew = {};
+    (zeroNewIds || []).forEach(function (id) { if (id) zeroNew[id] = true; });
     if (!pub.inventory || typeof pub.inventory !== 'object') { pub.inventory = {}; made++; }
     if (!Array.isArray(pub.stockLogs)) { pub.stockLogs = []; made++; }
     pub.stockVersion = STOCK_VERSION;
@@ -2747,7 +2822,8 @@ body.gate-locked .cart-bar{ display:none !important; }
       prods.forEach(function (p) {
         if (!p || !p.id) return;
         if (!bag[p.id] || typeof bag[p.id] !== 'object') {
-          bag[p.id] = { qty: Math.max(0, int(p.stock)), safetyQty: STOCK_SAFETY_DEFAULT, updatedAt: Date.now() };
+          var startQty = (hadInventory && zeroNew[p.id]) ? 0 : Math.max(0, int(p.stock));
+          bag[p.id] = { qty: startQty, safetyQty: STOCK_SAFETY_DEFAULT, updatedAt: Date.now() };
           made++;
         }
       });
@@ -3711,6 +3787,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       '<div class="detail-title"><h2>' + esc(p.name) + '</h2>' +
       '<p class="detail-sum">' + nl2br(p.summary || '') + '</p></div>' +
       '<div class="detail-price"><b>' + groupNum(p.price) + '</b><span>원 · 소비자가</span></div>' +
+      (p.manufacturer ? '<div class="detail-maker"><span>제조사</span><b>' + esc(p.manufacturer) + '</b></div>' : '') +
       '<p class="stock-inline">현재 지점 재고 <b>' + currentStockState(p).qty + '개</b>' +
       (out ? ' · 품절' : (currentStockState(p).state === 'low' ? ' · 안전재고(' + currentStockState(p).safety + '개) 미만' : '')) + '</p>' +
       leafletOpenHTML(p) +
@@ -4977,6 +5054,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       '<div class="field full"><label for="pfName">상품명 *</label><input type="text" id="pfName" value="' + esc(p ? p.name : '') + '" placeholder="예: 제너럴 밸런스 비타민C"></div>' +
       '<div class="field"><label for="pfCat">카테고리</label><input type="text" id="pfCat" list="pfCatList" value="' + esc(p ? p.category : '') + '" placeholder="비타민·미네랄">' +
       '<datalist id="pfCatList">' + catOpts + '</datalist></div>' +
+      '<div class="field"><label for="pfMaker">제조사</label><input type="text" id="pfMaker" value="' + esc(p ? p.manufacturer || '' : '') + '" placeholder="예: 제너럴바이오(주)"></div>' +
       '<div class="field"><label for="pfStock">재고</label><input type="number" id="pfStock" min="0" step="1" value="' + (p ? int(p.stock) : 10) + '"></div>' +
       '<div class="field"><label for="pfPrice">소비자가 *</label><input type="number" id="pfPrice" min="0" step="100" value="' + (p ? int(p.price) : '') + '" placeholder="0"></div>' +
       '<div class="field"><label for="pfCost">매입가 (회원가)</label><input type="number" id="pfCost" min="0" step="100" value="' + (p ? costOf(p.id) : '') + '" placeholder="0">' +
@@ -5030,6 +5108,7 @@ body.gate-locked .cart-bar{ display:none !important; }
     }
     p.name = name;
     p.category = val('#pfCat').trim() || '기타';
+    p.manufacturer = val('#pfMaker').trim();
     p.summary = val('#pfSummary').trim();
     p.points = val('#pfPoints').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
     p.ingredients = val('#pfIng').trim();
@@ -5674,45 +5753,100 @@ body.gate-locked .cart-bar{ display:none !important; }
     }).catch(function (e) { syncDone(false, e.message || String(e)); });
   }
 
+  /* 시트에서 받은 품목 목록을 이 기기에 반영한다.
+     · 기존 품목(같은 id)은 공통 마스터 정보(상품명·설명·소비자가·제조사…)만 시트 값으로 갱신하고,
+       이 기기(지점)에서 정한 노출 여부(visible)와 직접 입력한 실제 매입가(예시 아님·0원 아님)는
+       절대 덮어쓰지 않는다. 가격은 공통이어도 매입가·진열은 지점마다 다를 수 있기 때문이다.
+     · 시트에 새로 추가된 품목(id가 기기에 없던 것)은 시트 값 그대로 추가한다.
+     · 시트에 제조사 칸이 비어 있으면 이 기기에 있던 제조사를 그대로 둔다. */
+  function applyPulledProducts(list) {
+    var costs = {};
+    var examples = {};
+    var keptCost = 0;
+    var keptVisible = 0;
+    var newIds = [];
+    var prevById = {}, prevByName = {};
+    (state.pub.products || []).forEach(function (x) {
+      if (!x) return;
+      if (x.id) prevById[x.id] = x;
+      if (x.name) prevByName[x.name] = x;
+    });
+    var mapped = (list || []).map(function (r, i) {
+      var pid = r.id || uid('p');
+      var known = prevById[pid] || null;          // 같은 id = 이 기기에 이미 있던 품목
+      var prev = known || prevByName[r.name] || null;
+      var p = {
+        id: pid,
+        name: r.name || '(이름 없음)',
+        category: r.category || '기타',
+        manufacturer: r.manufacturer || (prev && prev.manufacturer) || '',
+        summary: r.summary || '',
+        points: Array.isArray(r.points) ? r.points : String(r.points || '').split('\n').filter(Boolean),
+        ingredients: r.ingredients || '',
+        usage: r.usage || '',
+        caution: r.caution || '',
+        image: r.image || '',
+        price: num(r.price),
+        pv: r.pv == null ? '' : r.pv,
+        stock: num(r.stock),
+        visible: r.visible !== 'N' && r.visible !== false,
+        soldout: r.soldout === 'Y' || r.soldout === true,
+        sort: num(r.sort) || (i + 1) * 10,
+        updatedAt: num(r.updatedAt) || Date.now()
+      };
+      /* 노출 여부는 그 지점(기기) 설정이다 — 기존 품목은 기기에 정한 값을 그대로 둔다. */
+      if (known && known.visible !== undefined) {
+        p.visible = known.visible !== false;
+        if (r.visible === 'N' || r.visible === false || p.visible === false) keptVisible++;
+      } else if (!known) {
+        newIds.push(p.id);
+      }
+      costs[p.id] = num(r.cost);
+      if (r.costExample === 'Y' || r.costExample === true) examples[p.id] = true;
+      var prevCost = num(state.sec.costs[p.id]);
+      var prevEx = !!state.sec.costExample[p.id];
+      if (prevCost > 0 && !prevEx) {
+        costs[p.id] = prevCost;
+        delete examples[p.id];
+        keptCost++;
+      }
+      return p;
+    });
+    state.pub.products = mapped;
+    state.sec.costs = costs;
+    state.sec.costExample = examples;
+    /* 새로 추가된 품목만 해당 지점의 빈 재고 자리를 0으로 만든다.
+       기존 품목의 재고·입출고 이력은 하나도 건드리지 않는다. */
+    var inv = state.pub.inventory;
+    if (newIds.length && inv && typeof inv === 'object') {
+      Object.keys(inv).forEach(function (bid) {
+        var bag = inv[bid];
+        if (!bag || typeof bag !== 'object') return;
+        newIds.forEach(function (id) {
+          if (!bag[id] || typeof bag[id] !== 'object') {
+            bag[id] = { qty: 0, safetyQty: STOCK_SAFETY_DEFAULT, updatedAt: Date.now() };
+          }
+        });
+      });
+    }
+    return { count: mapped.length, keptCost: keptCost, keptVisible: keptVisible, added: newIds.length };
+  }
+
   function pullProducts() {
     if (!syncUrl()) { toast('동기화 URL을 먼저 입력해 주세요.'); return; }
-    if (!window.confirm('시트의 품목 목록으로 이 기기의 품목을 교체합니다.\n이 기기에서 수정한 내용은 사라집니다. 계속할까요?')) return;
+    if (!window.confirm('시트의 품목 목록으로 이 기기의 품목을 교체합니다.\n상품 정보·소비자가 같은 공통 내용은 시트 값으로 바뀝니다. 이 기기에서 정한 노출 여부와 직접 입력한 매입가(회원가), 새로 추가된 품목은 그대로 둡니다. 계속할까요?')) return;
     syncStart('시트에서 품목을 불러오는 중…');
     apiGet({ action: 'products' }).then(function (d) {
       var list = Array.isArray(d.products) ? d.products : [];
       if (!list.length) { syncDone(false, '시트에 품목이 없습니다.'); return; }
       backupSnapshot('품목 교체 전');
-      var costs = {};
-      var examples = {};
-      var mapped = list.map(function (r, i) {
-        var p = {
-          id: r.id || uid('p'),
-          name: r.name || '(이름 없음)',
-          category: r.category || '기타',
-          summary: r.summary || '',
-          points: Array.isArray(r.points) ? r.points : String(r.points || '').split('\n').filter(Boolean),
-          ingredients: r.ingredients || '',
-          usage: r.usage || '',
-          caution: r.caution || '',
-          image: r.image || '',
-          price: num(r.price),
-          pv: r.pv == null ? '' : r.pv,
-          stock: num(r.stock),
-          visible: r.visible !== 'N' && r.visible !== false,
-          soldout: r.soldout === 'Y' || r.soldout === true,
-          sort: num(r.sort) || (i + 1) * 10,
-          updatedAt: num(r.updatedAt) || Date.now()
-        };
-        costs[p.id] = num(r.cost);
-        if (r.costExample === 'Y' || r.costExample === true) examples[p.id] = true;
-        return p;
-      });
-      state.pub.products = mapped;
-      state.sec.costs = costs;
-      state.sec.costExample = examples;
+      var res = applyPulledProducts(list);
       saveAll();
       closeModal();
-      syncDone(true, '품목 ' + mapped.length + '개를 불러왔습니다.');
+      syncDone(true, '품목 ' + res.count + '개를 불러왔습니다.' +
+        (res.keptCost ? ' 이 기기에서 직접 입력한 매입가 ' + res.keptCost + '건' : '') +
+        (res.keptVisible ? (res.keptCost ? '과' : ' ') + ' 숨김 처리한 품목 ' + res.keptVisible + '건' : '') +
+        ((res.keptCost || res.keptVisible) ? '은 그대로 두었습니다.' : ''));
       renderAdminTab();
     }).catch(function (e) { syncDone(false, e.message || String(e)); });
   }
@@ -6834,6 +6968,8 @@ body.gate-locked .cart-bar{ display:none !important; }
       settleHTML: settleHTML, productsHTML: productsHTML, ordersHTML: ordersHTML,
       syncHTML: syncHTML, settingsHTML: settingsHTML,
       openProductForm: openProductForm, openDetail: openDetail, showReceipt: showReceipt,
+      saveProductForm: saveProductForm,
+      applyPulledProducts: applyPulledProducts,
       /* 제품 설명서(리플렛) */
       openLeaflet: openLeaflet, leafletBack: leafletBack, showDetailFromLeaflet: showDetailFromLeaflet,
       leafletDataOf: leafletDataOf, leafletAvailable: leafletAvailable, leafletBodyHTML: leafletBodyHTML,
@@ -6870,6 +7006,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       printHTML: printHTML, setMode: setMode, filteredOrders: filteredOrders,
       confirmOrder: confirmOrder, setBranch: setBranch,
       pushProducts: pushProducts, syncNow: syncNow, exportOrdersCSV: exportOrdersCSV,
+      pullProducts: pullProducts, applyPulledProducts: applyPulledProducts,
       /* 재고 입출고 · 본점 판매 모니터링 */
       stockHTML: stockHTML, stockRows: stockRows, stockCounts: stockCounts, stockCSVRows: stockCSVRows,
       stockLogsFiltered: stockLogsFiltered, exportStockCSV: exportStockCSV, stockLogLabel: stockLogLabel,
