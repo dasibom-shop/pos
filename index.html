@@ -991,7 +991,7 @@ body.gate-locked .cart-bar{ display:none !important; }
           <div class="brand-name" id="shopName">다시봄</div>
           <button type="button" class="brand-sub" id="branchBtn" aria-haspopup="dialog" title="지점 선택">
             <span class="pin" aria-hidden="true"></span>
-            <span id="brandSub">본점 · 텔로미어 라이프스타일</span>
+            <span id="brandSub">admin · 텔로미어 라이프스타일</span>
             <span id="branchCaret" aria-hidden="true">▾</span>
           </button>
         </div>
@@ -1028,7 +1028,7 @@ body.gate-locked .cart-bar{ display:none !important; }
           <div class="hero-meta">
             <span class="hero-chip">건강기능식품 · 의료기기</span>
             <span class="hero-chip">공식몰 가격 확인 · 2026-11</span>
-            <span class="hero-chip" id="heroBranch">본점</span>
+            <span class="hero-chip" id="heroBranch">admin</span>
           </div>
         </div>
       </div>
@@ -1441,7 +1441,7 @@ body.gate-locked .cart-bar{ display:none !important; }
         shopName: '다시봄',
         subtitle: '온·오프라인 판매 POS',
         branches: [
-          { id: 'b-main', name: '본점', type: 'offline' },
+          { id: 'b-main', name: 'admin', type: 'offline' },
           { id: 'b-dongtan', name: '강화점', type: 'offline' },
           { id: 'b-cheoin', name: '용인본점', type: 'offline' },
           { id: 'b-hwaseong1', name: '화성 1호점', type: 'offline' },
@@ -1556,19 +1556,22 @@ body.gate-locked .cart-bar{ display:none !important; }
   /* 지점 목록에 새 기본 지점을 덧붙이는 세대 — 세대 2는 재고 채우기만 하므로 지점 목록은 건드리지 않는다
      (사용자가 지운 지점이 버전이 오를 때 다시 생기면 안 된다). */
   var BRANCH_ADD_VERSION = 1;
-  /* 지점 이름 변경 세대(2026-12-03) — b-dongtan '동탄점'→'강화점', b-cheoin '용인 처인점'→'용인본점'.
+  /* 지점 이름 변경 세대(2026-12-03) — b-dongtan '동탄점'→'강화점', b-cheoin '용인 처인점'→'용인본점',
+     b-main '본점'→'admin'(head office/어드민 지점, 화면에는 '다시봄 admin').
      branchId 는 그대로 두어 재고·주문·구글 시트 키(branchId|productId)와 그대로 호환된다.
      기기에 저장된 이름이 '정확히 옛 이름'일 때만 바꾸고, 사용자가 직접 고친 이름은 건드리지 않는다. */
-  var BRANCH_RENAME_VERSION = 1;
+  var BRANCH_RENAME_VERSION = 2;
   var BRANCH_RENAMES = [
     { id: 'b-dongtan', from: '동탄점', to: '강화점' },
-    { id: 'b-cheoin', from: '용인 처인점', to: '용인본점' }
+    { id: 'b-cheoin', from: '용인 처인점', to: '용인본점' },
+    { id: 'b-main', from: '본점', to: 'admin' }
   ];
-  /* 옛 이름으로 만든 지점 링크(?branch=동탄점)도 그 지점으로 열리게 하는 별칭.
-     이름을 바꾸기 전에 나눠 준 링크·북마크가 본점으로 떨어져 엉뚱한 지점에서 팔리는 일을 막는다. */
+  /* 옛 이름으로 만든 지점 링크(?branch=동탄점·?branch=본점)도 그 지점으로 열리게 하는 별칭.
+     이름을 바꾸기 전에 나눠 준 링크·북마크가 기본 지점으로 떨어져 엉뚱한 지점에서 팔리는 일을 막는다. */
   var BRANCH_ALIASES = [
     { key: '동탄점', id: 'b-dongtan' },
-    { key: '용인 처인점', id: 'b-cheoin' }
+    { key: '용인 처인점', id: 'b-cheoin' },
+    { key: '본점', id: 'b-main' }
   ];
   var STOCK_VERSION = 1;
   var STOCK_SAFETY_DEFAULT = 5;   // 안전재고 기본값(처음 재고 기록을 만들 때)
@@ -3026,7 +3029,7 @@ body.gate-locked .cart-bar{ display:none !important; }
   }
   function currentBranch() {
     var s = state.pub.settings;
-    return branchById(s.currentBranchId) || branchById(s.defaultBranchId) || branchList()[0] || { id: '', name: '본점', type: 'offline' };
+    return branchById(s.currentBranchId) || branchById(s.defaultBranchId) || branchList()[0] || { id: '', name: 'admin', type: 'offline' };
   }
   function shopLabel(branch) {
     var shop = state.pub.settings.shopName || '다시봄';
@@ -3036,7 +3039,7 @@ body.gate-locked .cart-bar{ display:none !important; }
   function setBranch(id, opts) {
     var b = branchById(id);
     if (!b) return false;
-    /* 지점 고정 링크로 들어온 세션은 지점을 바꿀 수 없다(본점 = 어드민 모드만 전환 허용). */
+    /* 지점 고정 링크로 들어온 세션은 지점을 바꿀 수 없다(admin = 어드민 모드만 전환 허용). */
     if (branchLockedEntry() && b.id !== currentBranch().id) {
       toast('이 지점 전용 링크에서는 다른 지점으로 바꿀 수 없습니다.');
       if (!opts || !opts.silent) renderCustomer();
@@ -3096,12 +3099,12 @@ body.gate-locked .cart-bar{ display:none !important; }
     }
     return null;
   }
-  /* 지점 고정 모드 — 주소(?branch= / ?b=)로 '본점이 아닌 지점'이 지정되어 들어오면,
-     그 지점 직원이 상단 지점 선택으로 다른 지점(본점 포함)에 넘어가지 못하게 잠근다.
+  /* 지점 고정 모드 — 주소(?branch= / ?b=)로 'admin이 아닌 지점'이 지정되어 들어오면,
+     그 지점 직원이 상단 지점 선택으로 다른 지점(admin 포함)에 넘어가지 못하게 잠근다.
      판단 기준은 현재 선택된 지점이 아니라 들어온 주소다:
-       · ?branch=없음 / ?branch=본점 → 본점(어드민) 모드 — 다른 지점을 봤다가 본점으로 돌아올 수 있다.
+       · ?branch=없음 / ?branch=admin(옛 ?branch=본점) → admin(어드민) 모드 — 다른 지점을 봤다가 돌아올 수 있다.
        · ?branch=강화점·용인본점·화성 1호점·온라인몰 → 그 지점 고정.
-     목록에 없는 지점 이름은 본점으로 안전하게 열리므로 잠그지 않는다. */
+     목록에 없는 지점 이름은 기본 지점(admin)으로 안전하게 열리므로 잠그지 않는다. */
   function branchLockedEntry() {
     var key = urlBranchKey();
     if (!key.id && !key.name) return false;
@@ -3109,14 +3112,26 @@ body.gate-locked .cart-bar{ display:none !important; }
     if (!b) return false;
     return b.id !== 'b-main';
   }
+  /* 기본 지점 — 지점 주소 없이 들어왔을 때 여는 지점. admin(b-main, 본부·어드민 지점)이 기준이고,
+     그 지점이 없으면 설정의 기본 지점·지점 목록 첫 번째 순으로 쓴다. */
+  function defaultBranch() {
+    var s = (state.pub && state.pub.settings) || {};
+    return branchById('b-main') || branchById(s.defaultBranchId) || branchList()[0] || null;
+  }
+  /* 주소의 ?branch= / ?b= 로 열 지점을 정한다.
+     · 지점 주소가 없는 기본 주소(…/pos/)나 admin 주소(?branch=admin·옛 ?branch=본점) → 이 기기에
+       마지막으로 다른 지점이 저장돼 있었더라도 항상 기본 지점(admin)으로 시작한다.
+       admin 모드에서 다른 지점을 잠깐 봤다가 새로고침·재접속해도 그 지점으로 열리지 않는다.
+     · 다른 지점이 지정된 주소(?branch=강화점·용인본점·화성 1호점·온라인몰, ?b=b-cheoin …) → 그 지점 고정. */
   function applyBranchFromUrl() {
     var key = urlBranchKey();
-    if (!key.id && !key.name) return null;
-    var b = matchBranch(key.id) || matchBranch(key.name);
+    var b = (key.id || key.name) ? (matchBranch(key.id) || matchBranch(key.name)) : null;
+    if (!b || b.id === 'b-main') b = defaultBranch();
     if (!b) return null;
+    var prev = state.pub.settings.currentBranchId;
     state.pub.settings.currentBranchId = b.id;
     state.ui.channel = b.type === 'online' ? 'online' : 'offline';
-    savePub();
+    if (prev !== b.id) savePub();
     return b;
   }
   function branchUrlFor(b) {
@@ -3416,7 +3431,7 @@ body.gate-locked .cart-bar{ display:none !important; }
     if (nameEl) nameEl.textContent = pub.settings.shopName || '다시봄';
     var sub = $('#brandSub');
     if (sub) sub.textContent = (b ? b.name + ' · ' : '') + '텔로미어 라이프스타일';
-    /* 지점 고정 링크(?branch=본점 외)에서는 상단 지점 선택을 잠근다 */
+    /* 지점 고정 링크(?branch=admin 외)에서는 상단 지점 선택을 잠근다 */
     var lockedEntry = branchLockedEntry();
     var bb = $('#branchBtn');
     if (bb) {
@@ -4712,7 +4727,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       '</div>';
   }
 
-  /* ---- 본점 판매 모니터링 (지점 통합 현황) ---- */
+  /* ---- admin(본부) 지점 판매 모니터링 (지점 통합 현황) ---- */
   var MON_PERIODS = [
     { v: 'today', label: '오늘' }, { v: 'week', label: '이번주' },
     { v: 'month', label: '이번달' }, { v: 'all', label: '전체' }
@@ -6055,11 +6070,11 @@ body.gate-locked .cart-bar{ display:none !important; }
 
       '<div class="panel"><div class="panel-head"><h2>지점 관리</h2><span class="hint">주문·영수증·정산에 이 이름이 표시됩니다.</span>' +
       '<span class="spacer"></span>' + (lockedEntry ? '' : '<button type="button" class="btn sm" data-act="br:add">+ 지점 추가</button>') + '</div>' +
-      (lockedEntry ? '<div class="notice info" style="margin-bottom:10px"><span>ⓘ</span><div><b>' + esc(currentBranch().name) + '</b> 고정 링크로 접속 중이라 지점을 바꾸거나 추가·수정·삭제할 수 없습니다. 지점 변경은 본점(어드민) 주소에서 해 주세요.</div></div>' : '') +
+      (lockedEntry ? '<div class="notice info" style="margin-bottom:10px"><span>ⓘ</span><div><b>' + esc(currentBranch().name) + '</b> 고정 링크로 접속 중이라 지점을 바꾸거나 추가·수정·삭제할 수 없습니다. 지점 변경은 admin(어드민) 주소에서 해 주세요.</div></div>' : '') +
       '<div class="table-wrap"><table class="tbl"><thead><tr><th>지점명</th><th>유형</th><th>기본</th><th>판매원 비번</th><th>접속 링크</th><th>관리</th></tr></thead><tbody>' +
       (branchRows || '<tr><td colspan="6" class="tbl-empty">등록된 지점이 없습니다.</td></tr>') +
       '</tbody></table></div>' +
-      '<p class="hint" style="margin-top:8px">예: 본점, 강화점, 용인본점, 화성 1호점, 온라인몰 — 유형이 “온라인”인 지점을 고르면 주문 채널도 온라인으로 바뀝니다. <b>링크 복사</b>를 누르면 <b>?branch=지점명</b> 주소가 복사되어 지점별로 그대로 나눠 줄 수 있습니다.</p>' +
+      '<p class="hint" style="margin-top:8px">예: admin, 강화점, 용인본점, 화성 1호점, 온라인몰 — 유형이 “온라인”인 지점을 고르면 주문 채널도 온라인으로 바뀝니다. <b>링크 복사</b>를 누르면 <b>?branch=지점명</b> 주소가 복사되어 지점별로 그대로 나눠 줄 수 있습니다.</p>' +
       '</div>' +
 
       '<div class="panel"><div class="panel-head"><h2>판매원 오픈 잠금</h2>' +
@@ -6849,6 +6864,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       openSellerPinChange: openSellerPinChange, openBranchSellerPin: openBranchSellerPin,
       branchUrlFor: branchUrlFor, copyBranchUrl: copyBranchUrl,
       urlBranchKey: urlBranchKey, matchBranch: matchBranch, applyBranchFromUrl: applyBranchFromUrl,
+      defaultBranch: defaultBranch,
       branchLockedEntry: branchLockedEntry, renderBranchSelect: renderBranchSelect, openBranchPicker: openBranchPicker,
       currentBranch: currentBranch, bootApp: boot,
       printHTML: printHTML, setMode: setMode, filteredOrders: filteredOrders,
