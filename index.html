@@ -134,6 +134,8 @@ img{ max-width:100%; }
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
 .brand-sub:hover{ color:var(--brand-2); text-decoration:underline; text-underline-offset:2px; }
+.brand-sub:disabled, .brand-sub.is-locked{ cursor:default; color:var(--muted); }
+.brand-sub:disabled:hover, .brand-sub.is-locked:hover{ color:var(--muted); text-decoration:none; }
 .brand-sub .pin{ width:5px; height:5px; border-radius:50%; background:var(--accent); flex:0 0 5px; }
 .modes{
   margin-left:auto; display:flex; gap:2px;
@@ -990,7 +992,7 @@ body.gate-locked .cart-bar{ display:none !important; }
           <button type="button" class="brand-sub" id="branchBtn" aria-haspopup="dialog" title="지점 선택">
             <span class="pin" aria-hidden="true"></span>
             <span id="brandSub">본점 · 텔로미어 라이프스타일</span>
-            <span aria-hidden="true">▾</span>
+            <span id="branchCaret" aria-hidden="true">▾</span>
           </button>
         </div>
       </div>
@@ -3033,7 +3035,13 @@ body.gate-locked .cart-bar{ display:none !important; }
   }
   function setBranch(id, opts) {
     var b = branchById(id);
-    if (!b) return;
+    if (!b) return false;
+    /* 지점 고정 링크로 들어온 세션은 지점을 바꿀 수 없다(본점 = 어드민 모드만 전환 허용). */
+    if (branchLockedEntry() && b.id !== currentBranch().id) {
+      toast('이 지점 전용 링크에서는 다른 지점으로 바꿀 수 없습니다.');
+      if (!opts || !opts.silent) renderCustomer();
+      return false;
+    }
     state.pub.settings.currentBranchId = b.id;
     state.ui.channel = b.type === 'online' ? 'online' : 'offline';
     savePub();
@@ -3087,6 +3095,19 @@ body.gate-locked .cart-bar{ display:none !important; }
       }
     }
     return null;
+  }
+  /* 지점 고정 모드 — 주소(?branch= / ?b=)로 '본점이 아닌 지점'이 지정되어 들어오면,
+     그 지점 직원이 상단 지점 선택으로 다른 지점(본점 포함)에 넘어가지 못하게 잠근다.
+     판단 기준은 현재 선택된 지점이 아니라 들어온 주소다:
+       · ?branch=없음 / ?branch=본점 → 본점(어드민) 모드 — 다른 지점을 봤다가 본점으로 돌아올 수 있다.
+       · ?branch=강화점·용인본점·화성 1호점·온라인몰 → 그 지점 고정.
+     목록에 없는 지점 이름은 본점으로 안전하게 열리므로 잠그지 않는다. */
+  function branchLockedEntry() {
+    var key = urlBranchKey();
+    if (!key.id && !key.name) return false;
+    var b = matchBranch(key.id) || matchBranch(key.name);
+    if (!b) return false;
+    return b.id !== 'b-main';
   }
   function applyBranchFromUrl() {
     var key = urlBranchKey();
@@ -3395,6 +3416,20 @@ body.gate-locked .cart-bar{ display:none !important; }
     if (nameEl) nameEl.textContent = pub.settings.shopName || '다시봄';
     var sub = $('#brandSub');
     if (sub) sub.textContent = (b ? b.name + ' · ' : '') + '텔로미어 라이프스타일';
+    /* 지점 고정 링크(?branch=본점 외)에서는 상단 지점 선택을 잠근다 */
+    var lockedEntry = branchLockedEntry();
+    var bb = $('#branchBtn');
+    if (bb) {
+      bb.disabled = lockedEntry;
+      if (bb.classList) bb.classList.toggle('is-locked', lockedEntry);
+      if (lockedEntry) {
+        if (bb.removeAttribute) bb.removeAttribute('aria-haspopup');
+        else bb.setAttribute('aria-haspopup', 'false');
+        bb.setAttribute('title', (b ? b.name : '') + ' 고정 링크 — 지점 변경 불가');
+      }
+      else { bb.setAttribute('aria-haspopup', 'dialog'); bb.setAttribute('title', '지점 선택'); }
+    }
+    var caret = $('#branchCaret'); if (caret) caret.hidden = lockedEntry;
     var hb = $('#heroBranch');
     if (hb) hb.textContent = b ? b.name : '';
     document.title = (pub.settings.shopName || '다시봄') + ' POS · ' + (b ? b.name + ' · ' : '') + '텔로미어 라이프스타일';
@@ -3576,11 +3611,15 @@ body.gate-locked .cart-bar{ display:none !important; }
   function renderBranchSelect() {
     var sel = $('#branchSelect');
     if (!sel) return;
-    var list = branchList();
+    var lockedEntry = branchLockedEntry();
+    var list = lockedEntry ? [currentBranch()] : branchList();
     sel.innerHTML = list.map(function (b) {
       return '<option value="' + esc(b.id) + '">' + esc((state.pub.settings.shopName || '다시봄') + ' ' + b.name) + '</option>';
     }).join('');
     sel.value = currentBranch().id;
+    /* 지점 고정 링크에서는 주문서 지점도 바꿀 수 없다 */
+    sel.disabled = lockedEntry;
+    sel.title = lockedEntry ? '지점 고정 링크 — 이 지점으로만 주문됩니다' : '';
   }
 
   function renderCustomer() {
@@ -4396,6 +4435,10 @@ body.gate-locked .cart-bar{ display:none !important; }
 
   /* ============ 4-7) 지점 선택 모달 ============ */
   function openBranchPicker() {
+    if (branchLockedEntry()) {
+      toast('이 지점 전용 링크에서는 다른 지점으로 바꿀 수 없습니다.');
+      return;
+    }
     var list = branchList();
     var cur = currentBranch();
     var rows = list.map(function (b) {
@@ -5938,6 +5981,7 @@ body.gate-locked .cart-bar{ display:none !important; }
     state.ui.payBranchId = payBrId;
     var payBr = branchPayOf(payBrId);
     var payBrName = (branchById(payBrId) || {}).name || '';
+    var lockedEntry = branchLockedEntry();
     var branchRows = branchList().map(function (b) {
       var own = hasBranchPassword(b.id);
       return '<tr><td class="nm">' + esc((s.shopName || '다시봄') + ' ' + b.name) + '</td>' +
@@ -5952,9 +5996,11 @@ body.gate-locked .cart-bar{ display:none !important; }
         '<div class="hint" style="font-size:10.5px">?branch=' + esc(b.name) + '</div>' +
         '</td>' +
         '<td style="white-space:nowrap">' +
-        '<button type="button" class="btn xs" data-act="br:edit" data-id="' + esc(b.id) + '">수정</button> ' +
-        '<button type="button" class="btn xs" data-act="br:default" data-id="' + esc(b.id) + '">기본으로</button> ' +
-        '<button type="button" class="btn xs danger" data-act="br:del" data-id="' + esc(b.id) + '">삭제</button>' +
+        (lockedEntry
+          ? '<span class="hint" style="font-size:10.5px">' + (b.id === currentBranch().id ? '고정 링크' : '—') + '</span>'
+          : '<button type="button" class="btn xs" data-act="br:edit" data-id="' + esc(b.id) + '">수정</button> ' +
+            '<button type="button" class="btn xs" data-act="br:default" data-id="' + esc(b.id) + '">기본으로</button> ' +
+            '<button type="button" class="btn xs danger" data-act="br:del" data-id="' + esc(b.id) + '">삭제</button>') +
         '</td></tr>';
     }).join('');
 
@@ -6008,7 +6054,8 @@ body.gate-locked .cart-bar{ display:none !important; }
       '</div>' +
 
       '<div class="panel"><div class="panel-head"><h2>지점 관리</h2><span class="hint">주문·영수증·정산에 이 이름이 표시됩니다.</span>' +
-      '<span class="spacer"></span><button type="button" class="btn sm" data-act="br:add">+ 지점 추가</button></div>' +
+      '<span class="spacer"></span>' + (lockedEntry ? '' : '<button type="button" class="btn sm" data-act="br:add">+ 지점 추가</button>') + '</div>' +
+      (lockedEntry ? '<div class="notice info" style="margin-bottom:10px"><span>ⓘ</span><div><b>' + esc(currentBranch().name) + '</b> 고정 링크로 접속 중이라 지점을 바꾸거나 추가·수정·삭제할 수 없습니다. 지점 변경은 본점(어드민) 주소에서 해 주세요.</div></div>' : '') +
       '<div class="table-wrap"><table class="tbl"><thead><tr><th>지점명</th><th>유형</th><th>기본</th><th>판매원 비번</th><th>접속 링크</th><th>관리</th></tr></thead><tbody>' +
       (branchRows || '<tr><td colspan="6" class="tbl-empty">등록된 지점이 없습니다.</td></tr>') +
       '</tbody></table></div>' +
@@ -6098,6 +6145,7 @@ body.gate-locked .cart-bar{ display:none !important; }
   }
 
   function openBranchForm(id) {
+    if (branchLockedEntry()) { toast('지점 고정 링크에서는 지점을 추가·수정할 수 없습니다.'); return; }
     var b = id ? branchById(id) : null;
     openModal('<div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="bfTitle">' +
       '<div class="modal-head"><h2 id="bfTitle">' + (b ? '지점 수정' : '지점 추가') + '</h2>' +
@@ -6136,6 +6184,7 @@ body.gate-locked .cart-bar{ display:none !important; }
   }
 
   function deleteBranch(id) {
+    if (branchLockedEntry()) { toast('지점 고정 링크에서는 지점을 삭제할 수 없습니다.'); return; }
     var list = branchList();
     if (list.length <= 1) { toast('지점은 최소 1개가 필요합니다.'); return; }
     var b = branchById(id);
@@ -6522,6 +6571,7 @@ body.gate-locked .cart-bar{ display:none !important; }
         case 'br:edit': openBranchForm(id); break;
         case 'br:save': saveBranchForm(id); break;
         case 'br:default':
+          if (branchLockedEntry()) { toast('이 지점 전용 링크에서는 다른 지점으로 바꿀 수 없습니다.'); break; }
           state.pub.settings.defaultBranchId = id;
           state.pub.settings.currentBranchId = id;
           savePub();
@@ -6799,6 +6849,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       openSellerPinChange: openSellerPinChange, openBranchSellerPin: openBranchSellerPin,
       branchUrlFor: branchUrlFor, copyBranchUrl: copyBranchUrl,
       urlBranchKey: urlBranchKey, matchBranch: matchBranch, applyBranchFromUrl: applyBranchFromUrl,
+      branchLockedEntry: branchLockedEntry, renderBranchSelect: renderBranchSelect, openBranchPicker: openBranchPicker,
       currentBranch: currentBranch, bootApp: boot,
       printHTML: printHTML, setMode: setMode, filteredOrders: filteredOrders,
       confirmOrder: confirmOrder, setBranch: setBranch,
