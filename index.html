@@ -3265,7 +3265,7 @@ body.gate-locked .cart-bar{ display:none !important; }
     var el = $('#sellerResetMsg');
     if (el) el.textContent = text || '';
   }
-  /* 판매원 비밀번호를 잊었을 때 — 관리자 PIN으로 확인한 뒤 이 지점 비번을 초기값(1111)으로 되롴리고 바로 연다.
+  /* 판매원 비밀번호를 잊었을 때 — 관리자 PIN으로 확인한 뒤 이 지점 비번을 초기값(1111)으로 되돌리고 바로 연다.
      관리자 PIN 오류는 관리자 화면과 같은 규칙(5회 → 30초 잠금)을 따른다. */
   function openSellerPinReset() {
     var b = currentBranch();
@@ -3274,7 +3274,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       '<div class="modal-head"><h2 id="srTitle">판매원 비밀번호 초기화</h2>' +
       '<button type="button" class="icon-btn" data-act="modal:close" aria-label="닫기">✕</button></div>' +
       '<div class="modal-body">' +
-      '<p class="hint" style="margin-bottom:10px"><b>' + esc(shop + ' ' + b.name) + '</b>의 판매원 비밀번호를 초기값 <b>' + SELLER_PIN_DEFAULT + '</b>으로 되롴리고 바로 화면을 엽니다. 주문·재고·동기화 설정은 그대로입니다.</p>' +
+      '<p class="hint" style="margin-bottom:10px"><b>' + esc(shop + ' ' + b.name) + '</b>의 판매원 비밀번호를 초기값 <b>' + SELLER_PIN_DEFAULT + '</b>으로 되돌리고 바로 화면을 엽니다. 주문·재고·동기화 설정은 그대로입니다.</p>' +
       '<div class="field"><label for="sellerResetPin">관리자 PIN</label>' +
       '<input type="password" id="sellerResetPin" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="••••" style="letter-spacing:.4em;text-align:center;font-size:19px;height:48px"></div>' +
       '<p class="hint" id="sellerResetMsg" role="status" aria-live="polite" style="margin-top:8px;min-height:16px;color:var(--danger);font-weight:700"></p>' +
@@ -3318,7 +3318,7 @@ body.gate-locked .cart-bar{ display:none !important; }
     writeSess(LS_SESSION, { ok: true, sig: sellerSig(), branchId: b.id, at: now });
     closeModal();
     openSellerApp();
-    toast(b.name + ' 판매원 비밀번호를 초기값(' + SELLER_PIN_DEFAULT + ')으로 되롴리고 화면을 열었습니다.');
+    toast(b.name + ' 판매원 비밀번호를 초기값(' + SELLER_PIN_DEFAULT + ')으로 되돌리고 화면을 열었습니다.');
     return true;
   }
 
