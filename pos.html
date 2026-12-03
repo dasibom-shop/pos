@@ -753,6 +753,8 @@ body.gate-locked .cart-bar{ display:none !important; }
 .sg-card .btn.block{ margin-top:12px; }
 .sg-foot{ margin-top:14px; font-size:10.5px; line-height:1.6; color:var(--muted); }
 .sg-foot b{ color:var(--ink-2); font-weight:700; }
+.sg-forgot{ margin-top:8px; width:100%; background:none; border:0; padding:8px 4px; font:inherit; font-size:11px; color:var(--brand); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.sg-forgot:hover{ color:var(--brand-2, #7d4f8c); }
 .sg-back{ margin-top:10px; }
 
 /* 토스트 */
@@ -3252,10 +3254,72 @@ body.gate-locked .cart-bar{ display:none !important; }
       '<p class="hint sg-msg" id="sellerPinMsg" role="status" aria-live="polite"></p>' +
       '<button type="button" class="btn primary block" data-act="seller:ok">판매원 화면 열기</button>' +
       '<p class="sg-foot"><b>' + esc(shop) + '</b> 판매원 전용 화면입니다.<br>비밀번호는 관리자 → 설정에서 지점별로 정합니다.</p>' +
+      '<button type="button" class="sg-forgot" data-act="seller:forgot">비밀번호를 잊으셨나요? (관리자 PIN으로 초기화)</button>' +
       '</div></div>';
     gate.hidden = false;
     var inp = $('#sellerPin');
     if (inp) { try { inp.focus(); } catch (e) { /* noop */ } }
+  }
+
+  function sellerResetMsg(text) {
+    var el = $('#sellerResetMsg');
+    if (el) el.textContent = text || '';
+  }
+  /* 판매원 비밀번호를 잊었을 때 — 관리자 PIN으로 확인한 뒤 이 지점 비번을 초기값(1111)으로 되롴리고 바로 연다.
+     관리자 PIN 오류는 관리자 화면과 같은 규칙(5회 → 30초 잠금)을 따른다. */
+  function openSellerPinReset() {
+    var b = currentBranch();
+    var shop = (state.pub && state.pub.settings && state.pub.settings.shopName) || '다시봄';
+    openModal('<div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="srTitle">' +
+      '<div class="modal-head"><h2 id="srTitle">판매원 비밀번호 초기화</h2>' +
+      '<button type="button" class="icon-btn" data-act="modal:close" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body">' +
+      '<p class="hint" style="margin-bottom:10px"><b>' + esc(shop + ' ' + b.name) + '</b>의 판매원 비밀번호를 초기값 <b>' + SELLER_PIN_DEFAULT + '</b>으로 되롴리고 바로 화면을 엽니다. 주문·재고·동기화 설정은 그대로입니다.</p>' +
+      '<div class="field"><label for="sellerResetPin">관리자 PIN</label>' +
+      '<input type="password" id="sellerResetPin" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="••••" style="letter-spacing:.4em;text-align:center;font-size:19px;height:48px"></div>' +
+      '<p class="hint" id="sellerResetMsg" role="status" aria-live="polite" style="margin-top:8px;min-height:16px;color:var(--danger);font-weight:700"></p>' +
+      '<p class="hint" style="margin-top:6px">공통 판매원 비밀번호도 <b>' + SELLER_PIN_DEFAULT + '</b>로 돌아갑니다. 다른 지점에 따로 정한 전용 비밀번호는 그대로 둡니다.</p>' +
+      '</div>' +
+      '<div class="modal-foot"><button type="button" class="btn" data-act="modal:close">취소</button><span class="grow"></span>' +
+      '<button type="button" class="btn primary" data-act="seller:pinResetOk">초기화하고 열기</button></div></div>', { noFocus: true });
+    var inp = $('#sellerResetPin');
+    if (inp) { try { inp.focus(); } catch (e) { /* noop */ } }
+  }
+  /* 관리자 PIN 확인 → 현재 지점 전용 비번 해제 · 공통 비번을 1111로 · 바로 잠금 해제 */
+  function resetSellerPinWithAdmin(pinArg) {
+    var inp = $('#sellerResetPin');
+    var now = Date.now();
+    if (pinFail.until > now) {
+      sellerResetMsg('잠시 후 다시 시도해 주세요. (' + Math.ceil((pinFail.until - now) / 1000) + '초)');
+      return false;
+    }
+    var pin = digitsOnly(pinArg == null ? (inp ? inp.value : '') : pinArg);
+    if (!pin) { sellerResetMsg('관리자 PIN을 입력해 주세요.'); return false; }
+    if (hashPin(pin, state.sec.pin.salt) !== state.sec.pin.hash) {
+      pinFail.count++;
+      if (pinFail.count >= 5) {
+        pinFail = { count: 0, until: now + 30000 };
+        sellerResetMsg('5회 틀렸습니다. 30초 뒤에 다시 시도해 주세요.');
+      } else {
+        sellerResetMsg('관리자 PIN이 맞지 않습니다.');
+      }
+      if (inp) { inp.value = ''; try { inp.focus(); } catch (e) { /* noop */ } }
+      return false;
+    }
+    pinFail = { count: 0, until: 0 };
+    var b = currentBranch();
+    dropBranchSellerPin(b.id);           // 이 지점 전용 비번은 해제하고
+    applySellerPin(SELLER_PIN_DEFAULT);  // 공통 비번을 초기값으로
+    var s = sellerAuth();
+    s.isDefault = true;                  // 설정 화면에서 '초기값' 경고가 다시 뜨게
+    s.updatedAt = Date.now();
+    saveSec();
+    sellerFail = { count: 0, until: 0 };
+    writeSess(LS_SESSION, { ok: true, sig: sellerSig(), branchId: b.id, at: now });
+    closeModal();
+    openSellerApp();
+    toast(b.name + ' 판매원 비밀번호를 초기값(' + SELLER_PIN_DEFAULT + ')으로 되롴리고 화면을 열었습니다.');
+    return true;
   }
 
   function openSellerApp() {
@@ -6439,6 +6503,8 @@ body.gate-locked .cart-bar{ display:none !important; }
         case 'set:pinSave': savePinChange(); break;
         case 'seller:ok': submitSellerPin(); break;
         case 'seller:lock': lockSeller(); break;
+        case 'seller:forgot': openSellerPinReset(); break;
+        case 'seller:pinResetOk': resetSellerPinWithAdmin(); break;
         case 'set:sellerPin': openSellerPinChange(); break;
         case 'set:sellerPinSave': saveSellerPinChange(); break;
         case 'set:brseller': openBranchSellerPin(id); break;
@@ -6726,6 +6792,7 @@ body.gate-locked .cart-bar{ display:none !important; }
       sellerAuth: sellerAuth, isSellerUnlocked: isSellerUnlocked, sellerLocked: sellerLocked,
       sellerPinValid: sellerPinValid, sellerSig: sellerSig,
       submitSellerPin: submitSellerPin, unlockSeller: submitSellerPin, lockSeller: lockSeller,
+      openSellerPinReset: openSellerPinReset, resetSellerPinWithAdmin: resetSellerPinWithAdmin,
       renderSellerGate: renderSellerGate, openSellerApp: openSellerApp,
       hasBranchPassword: hasBranchPassword, applySellerPin: applySellerPin,
       applyBranchSellerPin: applyBranchSellerPin, dropBranchSellerPin: dropBranchSellerPin,
