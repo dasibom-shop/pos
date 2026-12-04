@@ -5627,8 +5627,16 @@ body.gate-locked .cart-bar{ display:none !important; }
     catch (e) {
       throw new Error('JSON 응답이 아닙니다. 웹앱 배포 시 "액세스 권한: 모든 사용자"로 설정했는지 확인하세요.');
     }
-    if (!data || data.ok === false) throw new Error((data && data.error) || '시트에서 오류를 반환했습니다.');
+    if (!data || data.ok === false) throw new Error(syncErrorText(data));
     return data;
+  }
+
+  /* 시트(Apps Script)가 거부한 이유 — 지점 키 규칙(2026-12-04) */
+  function syncErrorText(d) {
+    var code = d && d.code;
+    if (code === 'unauthorized') return '지점 키가 없거나 맞지 않습니다. 동기화 주소(주소 끝 ?key=…)를 다시 확인해 주세요.';
+    if (code === 'forbidden') return '이 지점에서는 할 수 없는 작업입니다. (품목 저장·다른 지점 주문은 본점(admin) 키에서만 됩니다)';
+    return (d && d.error) || '시트에서 오류를 반환했습니다.';
   }
 
   function apiGet(params) {
@@ -6079,8 +6087,8 @@ body.gate-locked .cart-bar{ display:none !important; }
       '<li>Google 스프레드시트를 새로 만들고 <b>확장 프로그램 → Apps Script</b> 를 엽니다.</li>' +
       '<li><code>gcoop-pos/apps-script.gs</code> 내용을 전부 붙여넣고 저장합니다.</li>' +
       '<li><b>배포 → 새 배포 → 유형: 웹 앱</b>, 실행: 나, 액세스 권한: <b>모든 사용자</b> 로 배포합니다.</li>' +
-      '<li>나온 <b>웹 앱 URL(/exec)</b>을 위 칸에 붙여넣고 <b>URL 저장 → 연결 테스트</b> 를 누릅니다.</li>' +
-      '<li>폰·태블릿 등 다른 기기에서도 같은 URL을 넣으면 같은 시트를 봅니다.</li>' +
+      '<li>나온 <b>웹 앱 URL(/exec)</b> 뒤에 <b>?key=이 기기의 지점 키</b>를 붙여 위 칸에 붙여넣고 <b>URL 저장 → 연결 테스트</b> 를 누릅니다. (예: <code>…/exec?key=dbk_…</code>)</li>' +
+      '<li>폰·태블릿 등 다른 기기에서도 그 지점의 키 URL을 넣으면 같은 시트를 봅니다. 지점 키로는 <b>그 지점 주문·재고만</b> 보이고 저장되며, 매입가와 품목 저장은 본점(admin) 키에서만 됩니다.</li>' +
       '</ol>' +
       '<div class="notice info" style="margin-top:10px"><span>ⓘ</span><div>URL이 비어 있으면 이 기기의 브라우저 저장소(localStorage)만으로 단독 동작합니다. 시트에는 매입가가 함께 저장되므로 <b>시트 공유는 하지 마세요</b>.</div></div>' +
       '</div>';

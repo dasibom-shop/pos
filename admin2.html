@@ -1092,9 +1092,17 @@ button{ font:inherit; color:inherit; }
         var d = null;
         try { d = JSON.parse(String(t || '').trim()); }
         catch (e) { throw new Error('JSON 응답이 아닙니다. 웹앱 배포 상태를 확인하세요.'); }
-        if (!d || d.ok === false) throw new Error((d && d.error) || '시트에서 오류를 반환했습니다.');
+        if (!d || d.ok === false) throw new Error(syncErrorText(d));
         return d;
       });
+  }
+
+  /* 시트(Apps Script)가 거부한 이유 — 지점 키 규칙(2026-12-04) */
+  function syncErrorText(d) {
+    var code = d && d.code;
+    if (code === 'unauthorized') return '키가 없거나 맞지 않습니다. 연동 주소 끝의 ?key=… 를 다시 확인해 주세요.';
+    if (code === 'forbidden') return '이 주소로는 볼 수 없는 데이터입니다. 본점(admin) 키 주소를 넣어 주세요.';
+    return (d && d.error) || '시트에서 오류를 반환했습니다.';
   }
 
   function applyData(d) {
