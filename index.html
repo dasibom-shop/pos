@@ -7010,5 +7010,121 @@ body.gate-locked .cart-bar{ display:none !important; }
   }
 })();
 </script>
+<!-- ▼ 다시봄 POS → 온라인몰 연결 패치 · </body> 바로 앞에 이 한 블록만 붙입니다 ▼ -->
+<script>
+(function(){
+  /* 설정 — 온라인 주문 보드(관리자 index.html)와 고객 주문 페이지(shop.html)를 올린 주소.
+     · boardUrl 이 비어 있으면 ‘온라인 주문 보드 열기’는 안내만 합니다.
+     · 지금은 본점(다시봄 admin, b-main) 화면에만 먼저 붙입니다. */
+  var CFG = window.ONLINE_LINK_CONFIG || {
+    boardUrl: 'https://dasibom-shop.github.io/pos/online/',
+    shopUrl: 'https://dasibom-shop.github.io/pos/online/shop.html'
+  };
+  var ADMIN_BRANCH_ID = 'b-main';
+
+  function gc(){ return window.GCOOP || null; }
+  /* GCOOP.getState() 만 쓴다(공개 API). 지금 지점 = settings.currentBranchId, 관리자 화면 여부 = body.admin-mode */
+  function curBranch(){
+    try{
+      var st = gc().getState(); var s = st.pub.settings; var list = s.branches || [];
+      for(var i = 0; i < list.length; i++) if(list[i] && list[i].id === s.currentBranchId) return list[i];
+      return { id: s.currentBranchId || '', name: '' };
+    }catch(e){ return null; }
+  }
+  function isAdminView(){
+    try{ return !!(document.body && document.body.classList && document.body.classList.contains('admin-mode')); }
+    catch(e){ return false; }
+  }
+  /* 고객 주문 링크 — 본점은 b-main, 나머지 지점은 지점명(공백 인코딩).
+     POS 동기화 주소가 있으면 ?api= 에 ‘키를 뺀 주소’만 붙인다 → 고객 주문이 online.create 로 실시간 전송됨. */
+  function onlineLink(){
+    var b = curBranch();
+    if(!b) return '';
+    var q = b.id === ADMIN_BRANCH_ID ? 'b-main' : encodeURIComponent(b.name || b.id);
+    var link = (CFG.shopUrl || 'shop.html') + '?branch=' + q + '&from=pos';
+    try{
+      var st = gc().getState();
+      var su = String((st && st.pub && st.pub.settings && st.pub.settings.syncUrl) || '').split('?')[0].trim();
+      if(su) link += '&api=' + encodeURIComponent(su);
+    }catch(e){}
+    return link;
+  }
+  function toast(msg){
+    var el = document.getElementById('onlinePatchToast');
+    if(!el){
+      el = document.createElement('div'); el.id = 'onlinePatchToast';
+      el.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#2b2233;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transition:opacity .2s;max-width:92vw;text-align:center';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg; el.style.opacity = '1';
+    clearTimeout(el._t); el._t = setTimeout(function(){ el.style.opacity = '0'; }, 2400);
+  }
+  function legacyCopy(text){
+    try{
+      var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+      document.body.appendChild(ta); ta.select(); try{ ta.setSelectionRange(0, text.length); }catch(e){}
+      var ok = !!(document.execCommand && document.execCommand('copy'));
+      document.body.removeChild(ta); return ok;
+    }catch(e){ return false; }
+  }
+  /* 복사 3단 폴백: clipboard → execCommand → 선택 시트 */
+  function selectSheet(text){
+    try{
+      var old = document.getElementById('onlineCopySheet'); if(old) old.parentNode.removeChild(old);
+      var ov = document.createElement('div'); ov.id = 'onlineCopySheet';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(20,18,24,.5);display:flex;align-items:center;justify-content:center;padding:16px';
+      ov.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:520px;width:100%;padding:14px;color:#1c1a20">'
+        + '<div style="font-weight:800;font-size:14px;margin-bottom:6px">길게 눌러 복사하세요</div>'
+        + '<div style="font-size:11.5px;color:#777;margin-bottom:6px">글자를 길게 눌러 전체 선택 → 복사한 뒤 카톡에 붙여 넣으세요.</div>'
+        + '<textarea id="onlineCopyText" readonly style="width:100%;min-height:120px;font-size:12.5px;border:1px solid #ddd;border-radius:10px;padding:8px">' + String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</textarea>'
+        + '<button type="button" id="onlineCopyClose" style="margin-top:8px;width:100%;height:42px;border-radius:10px;background:#6d3d82;color:#fff;font-weight:800;border:0">닫기</button></div>';
+      document.body.appendChild(ov);
+      document.getElementById('onlineCopyClose').onclick = function(){ ov.parentNode.removeChild(ov); };
+      var ta = document.getElementById('onlineCopyText'); ta.focus(); ta.select();
+    }catch(e){}
+    toast('복사가 안 되면 글자를 길게 눌러 복사해 주세요');
+  }
+  function copyLink(){
+    var link = onlineLink(); if(!link) return;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      try{
+        navigator.clipboard.writeText(link).then(function(){ toast('고객 주문 링크를 복사했습니다'); },
+          function(){ if(legacyCopy(link)) toast('고객 주문 링크를 복사했습니다'); else selectSheet(link); });
+        return;
+      }catch(e){}
+    }
+    if(legacyCopy(link)) toast('고객 주문 링크를 복사했습니다'); else selectSheet(link);
+  }
+  function openBoard(){
+    if(!CFG.boardUrl){ toast('온라인 주문 보드 주소가 아직 설정되지 않았습니다 (패치의 boardUrl)'); return; }
+    var url = CFG.boardUrl + (CFG.boardUrl.indexOf('?') >= 0 ? '&' : '?') + 'branch=' + encodeURIComponent(ADMIN_BRANCH_ID);
+    var w = window.open(url, '_blank');
+    if(!w) window.location.href = url;
+  }
+
+  /* 버튼 두 개 — 상단 바 바로 아래 줄에 붙인다 */
+  var top = document.querySelector('.topbar');
+  if(top){
+    var bar = document.createElement('div');
+    bar.id = 'onlineLinkBar';
+    bar.style.cssText = 'display:none;max-width:1260px;margin:0 auto;padding:0 18px 8px;justify-content:flex-end;gap:6px;flex-wrap:wrap';
+    var btnCss = 'height:32px;padding:0 11px;border-radius:999px;border:1px solid #d9cde0;background:#f6effa;color:#542c66;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer';
+    bar.innerHTML = '<button type="button" id="onlineBoardBtn" style="' + btnCss + '">온라인 주문 보드 열기</button>'
+                  + '<button type="button" id="onlineLinkBtn" style="' + btnCss + '">고객 주문 링크 복사</button>';
+    top.appendChild(bar);
+    document.getElementById('onlineBoardBtn').addEventListener('click', openBoard);
+    document.getElementById('onlineLinkBtn').addEventListener('click', copyLink);
+    function refresh(){
+      var b = curBranch();
+      var show = !!(b && b.id === ADMIN_BRANCH_ID && isAdminView());
+      bar.style.display = show ? 'flex' : 'none';
+    }
+    setInterval(refresh, 400); refresh();
+    window.ONLINE_LINK_PATCH = { refresh: refresh, link: onlineLink, open: openBoard, copy: copyLink };
+  }
+})();
+</script>
+
 </body>
 </html>
