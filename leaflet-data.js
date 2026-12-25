@@ -8,6 +8,8 @@ window.LEAFLET_DATA = {
     "officialName": "텔로메라 정",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5945",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "확인 불가",
     "features": [],
     "ingredients": "니코틴산아미드 5%, 아보카도열매추출물 50%, 효모추출분말 12.6%, 옥수수전분 12.5%, 덱스트린 8.75%, 건조효모 4.2%, 인디안구스베리추출물분말 2.45% 비트레드 2%, 유채유 1%, 히드록시프로필메틸셀룰로오스 1%, 글리세린 0.5%",
@@ -93,6 +95,8 @@ window.LEAFLET_DATA = {
     "officialName": "텔로메라 지케이",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5940",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "㈜씨엘팜",
+    "distributor": "㈜씨엘팜",
     "tagline": "하루 한 장으로 채우는 건강 습관",
     "features": [
       "병풀의 새로운 발견",
@@ -210,6 +214,8 @@ window.LEAFLET_DATA = {
     "officialName": "텔로메라 4종 세트",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=6119",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "먹고, 바르다. 세포의 시간을 되돌리다.",
     "features": [
       "바르는 텔로메라 루틴의 시작",
@@ -311,6 +317,8 @@ window.LEAFLET_DATA = {
     "officialName": "텔로메라 3종 세트",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5964",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "먹고, 바르다. 세포의 시간을 되돌리다.",
     "features": [
       "바르는 텔로메라 루틴의 시작",
@@ -410,6 +418,9 @@ window.LEAFLET_DATA = {
     "officialName": "텔로메라 3종(3ml) 파우치 세트",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5983",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
+    "manufacturerNote": "구성품 정보고시 기준",
     "tagline": "먹고, 바르다. 세포의 시간을 되돌리다.",
     "features": [
       "바르는 텔로메라 루틴의 시작",
@@ -451,6 +462,8 @@ window.LEAFLET_DATA = {
     "officialName": "텔로메라 미스트",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=6111",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "초미세 안개 흡수로 지속적인 안티에이징 미스트",
     "features": [
       "텔로메라만의 안티에이징 코드",
@@ -602,6 +615,8 @@ window.LEAFLET_DATA = {
     "officialName": "텔로메라 부스터",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5943",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "피부 시간을 깨우는 리셋 부스터",
     "features": [
       "텔로메라만의 안티에이징 코드",
@@ -715,6 +730,8 @@ window.LEAFLET_DATA = {
     "officialName": "텔로메라 세럼",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5941",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "손상된 시간의 틈을 채우는 리페어 세럼",
     "features": [
       "텔로메라만의 안티에이징 코드",
@@ -829,6 +846,8 @@ window.LEAFLET_DATA = {
     "officialName": "텔로메라 크림",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5944",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "시간의 흔적 지우는 리와인드 크림",
     "features": [
       "텔로메라만의 안티에이징 코드",
@@ -942,6 +961,8 @@ window.LEAFLET_DATA = {
     "officialName": "지쿱 디엘릭서 퍼플",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5722",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "강력한 보랏빛 에너지의 힘, Well-Aging(웰에이징)을 위한 시작!",
     "features": [
       "강력한 항산화 원료, 레스베라트롤!",
@@ -1058,6 +1079,9 @@ window.LEAFLET_DATA = {
     "officialName": "디엘릭서 디톡스 다이어트 세트",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=6030",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜ · ㈜희망그린식품",
+    "distributor": "제너럴바이오㈜",
+    "manufacturerNote": "구성품 정보고시 기준",
     "tagline": "“진정한 아름다움을 완성하기 위해서는 내면의 근본적인 변화가 필요하다”",
     "features": [
       "바디리셋을 위한 데일리 클렌즈 프로젝트",
@@ -1111,6 +1135,8 @@ window.LEAFLET_DATA = {
     "officialName": "지쿱 디엘릭서 브라운 효소",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5995",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "매일 식사 전 한 포, 식후까지 편안하게",
     "features": [
       "역가 수치 무려 100만 UNIT",
@@ -1223,6 +1249,8 @@ window.LEAFLET_DATA = {
     "officialName": "지쿱 디엘릭서 화이트 글로우",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5252",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "",
     "tagline": "속부터 채워지는 피부 자신감!",
     "features": [
       "주름+미백+보습 all-in-one 케어!",
@@ -1348,6 +1376,8 @@ window.LEAFLET_DATA = {
     "officialName": "지쿱 디엘릭서 레드",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5883",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "㈜희망그린식품",
+    "distributor": "제너럴바이오㈜",
     "tagline": "바쁜 일상에 활력을 더해줄 채움 영양소",
     "features": [
       "완벽한 채움 영양소 파이토 뉴트리언트 함유",
@@ -1472,6 +1502,8 @@ window.LEAFLET_DATA = {
     "officialName": "지쿱 디엘릭서 그린",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5757",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "㈜희망그린식품",
+    "distributor": "제너럴바이오㈜",
     "tagline": "바디 리셋이 필요할 때!",
     "features": [
       "확실한 클렌즈 효과의 원료 배합",
@@ -1599,6 +1631,8 @@ window.LEAFLET_DATA = {
     "officialName": "제너럴 밸런스 칼슘마그네슘",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5866",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "치아와 뼈 건강을 위한 합리적인 선택",
     "features": [
       "3중 복합 칼슘 포뮬러 사용",
@@ -1752,6 +1786,8 @@ window.LEAFLET_DATA = {
     "officialName": "제너럴 밸런스 비타민 C",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=3213",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "일상의 유해산소로부터 해방",
     "features": [
       "내 몸속 필수 영양소 비타민 C",
@@ -1882,6 +1918,8 @@ window.LEAFLET_DATA = {
     "officialName": "제너럴 밸런스 프로바이오틱스 플러스",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5852",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "장 건강의 새로운 기준, 온 가족을 위한 프로바이오틱스!",
     "features": [
       "세계 3대 유산균 기업 캐나다 로셀(Rosell)사 균주",
@@ -1988,6 +2026,8 @@ window.LEAFLET_DATA = {
     "officialName": "제너럴 밸런스 알티지 플러스",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5776",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜ · 위탁제조 ㈜한국씨엔에스팜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "14가지 복합기능을 한번에 섭취!",
     "features": [
       "오메가3* + 비타민 + 미네랄 복합 기능성 제품",
@@ -2118,6 +2158,8 @@ window.LEAFLET_DATA = {
     "officialName": "제너럴 밸런스 루테인지아잔틴",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=3210",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "㈜노바렉스 2공장",
+    "distributor": "제너럴바이오㈜",
     "tagline": "눈건강의 핵심, 루테인과 지아잔틴을 한 번에",
     "features": [
       "눈 건강을 위한 최적 배합",
@@ -2259,6 +2301,8 @@ window.LEAFLET_DATA = {
     "officialName": "제너럴 밸런스 밀크씨슬",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=6105",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "간 건강을 지키는 좋은 습관",
     "features": [
       "7중 복합 기능성",
@@ -2428,6 +2472,8 @@ window.LEAFLET_DATA = {
     "officialName": "제너럴 밸런스 식물성 MSM",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5245",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "관절 및 연골 건강에 도움을 줄 수 있는 식물성 MSM 함유",
     "features": [
       "캐나다산 DistilPure 식물성 MSM 사용",
@@ -2559,6 +2605,8 @@ window.LEAFLET_DATA = {
     "officialName": "[6개월] MSM세트",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5902",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "관절과 연골 건강에 도움을 줄 수 있는 식물성 MSM 함유",
     "features": [
       "6개",
@@ -2671,6 +2719,8 @@ window.LEAFLET_DATA = {
     "officialName": "[12개월] MSM세트",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5903",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "관절과 연골 건강에 도움을 줄 수 있는 식물성 MSM 함유",
     "features": [
       "12개",
@@ -2783,6 +2833,8 @@ window.LEAFLET_DATA = {
     "officialName": "액티브DS 프로 플러스",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5893",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "하루의 시작, 날 위한 한 끼",
     "features": [
       "5종의 식물성 + 동물성 단백질 함유",
@@ -2915,6 +2967,8 @@ window.LEAFLET_DATA = {
     "officialName": "씨케이 밸런스 파워 5vial",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=3189",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "제너럴바이오㈜",
     "tagline": "인삼, 과학을 만나다",
     "features": [
       "100% 국내산 인삼 사용",
@@ -3068,6 +3122,8 @@ window.LEAFLET_DATA = {
     "officialName": "지쿱카페 게르마늄 3 In 1 커피",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=3193",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "㈜루왁코리아",
+    "distributor": "제너럴바이오㈜",
     "tagline": "세계 최초 유기 게르마늄(바이오 게르마늄) 커피",
     "features": [
       "수용성 유기 게르마늄(바이오 게르마늄) + 영지버섯 함유",
@@ -3210,6 +3266,8 @@ window.LEAFLET_DATA = {
     "officialName": "지쿱카페 게르마늄 블랙",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5186",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "",
     "tagline": "세계 최초 유기 게르마늄 (바이오 게르마늄) 커피",
     "features": [
       "수용성 영지버섯 유기 게르마늄 커피",
@@ -3342,6 +3400,8 @@ window.LEAFLET_DATA = {
     "officialName": "지쿱 바디체인지",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=2147",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "㈜미가",
+    "distributor": "",
     "tagline": "우리집 요실금, 다이어트 주치의!",
     "features": [
       "1. 식약처 인증 의료기기 3등급 요실금 치료기",
@@ -3523,6 +3583,9 @@ window.LEAFLET_DATA = {
     "officialName": "지쿱 라피 V",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=5885",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "퓨리글로벌㈜",
+    "distributorRole": "제조의뢰자",
     "tagline": "통증완화를 위한 의료용레이저조사기!!",
     "features": [
       "통증 완화 목적 의료용레이저조사기",
@@ -3638,6 +3701,8 @@ window.LEAFLET_DATA = {
     "officialName": "체외형의료용전극(케어세르브 메카닉 겔 패드)",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=4500",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "㈜바이오프로테크",
+    "distributor": "",
     "tagline": "3D 텐스용 전극 패드",
     "features": [],
     "ingredients": "확인 불가",
@@ -3727,6 +3792,9 @@ window.LEAFLET_DATA = {
     "officialName": "케어세르브 웨이브 플러스",
     "officialUrl": "https://vcshop.gcoop.com/kr/display?itemNo=6109",
     "sourceName": "지쿱 공식몰",
+    "manufacturer": "제너럴바이오㈜",
+    "distributor": "",
+    "manufacturerNote": "공식몰 정보고시는 회원 전용 · 미국 GUDID 공개 등록 정보(Company: General Bio Co., Ltd.) 기준",
     "tagline": "확인 불가",
     "features": [],
     "ingredients": "확인 불가",

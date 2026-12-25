@@ -566,6 +566,33 @@ img{ max-width:100%; }
   padding:13px 15px; font-size:12.5px; line-height:1.7; color:#4a2b55;
 }
 .leaf-msg b{ display:block; margin-bottom:4px; font-size:13px; }
+/* 제조사 · 유통사 안내 박스 (설명서 히어로 바로 아래) */
+.leaf-maker{
+  display:flex; flex-direction:column; gap:6px;
+  padding:11px 13px 12px; border:1px solid var(--line); border-radius:12px;
+  background:linear-gradient(180deg,#fbf9fd,#ffffff);
+}
+.leaf-maker-title{
+  font-size:10.5px; font-weight:800; letter-spacing:.04em; color:var(--brand-2);
+  display:flex; align-items:center; gap:6px;
+}
+.leaf-maker-title::before{ content:""; width:3px; height:10px; border-radius:2px; background:var(--accent); }
+.leaf-maker-list{ margin:0; display:flex; flex-direction:column; gap:5px; }
+.leaf-maker-row{ display:grid; grid-template-columns:52px minmax(0,1fr); gap:8px; align-items:start; }
+.leaf-maker-row dt{ font-size:11px; font-weight:800; color:var(--muted); line-height:1.65; white-space:nowrap; }
+.leaf-maker-row dd{
+  margin:0; font-size:12.5px; font-weight:700; line-height:1.55; color:var(--ink);
+  overflow-wrap:anywhere;
+}
+.leaf-maker-note{ margin:0; font-size:10.5px; line-height:1.55; color:var(--muted); overflow-wrap:anywhere; }
+/* 출처·권리 귀속·확인 기준일 안내 (설명서 맨 아래) */
+.leaf-src{
+  margin:0 20px 16px; padding:11px 12px; border-radius:10px; background:var(--surface-2);
+  display:flex; flex-direction:column; gap:4px;
+  font-size:10.5px; line-height:1.65; color:var(--muted); overflow-wrap:anywhere;
+}
+.leaf-src p{ margin:0; }
+.leaf-src b{ color:var(--ink-2); font-weight:800; margin-right:5px; }
 
 /* ---------- 영수증 ---------- */
 .receipt{
@@ -943,6 +970,7 @@ body.gate-locked .cart-bar{ display:none !important; }
   .leaf-info-row{ grid-template-columns:1fr; padding:8px 0 10px; }
   .leaf-info dt{ background:transparent; padding:0 10px 3px; font-size:11px; }
   .leaf-info dd{ padding:0 10px; }
+  .leaf-src{ margin:0 16px 14px; }
 }
 @media (max-width: 420px){
   .grid, .line-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -3846,6 +3874,39 @@ body.gate-locked .cart-bar{ display:none !important; }
     return '<figure class="leaf-figure"><img src="' + esc(src) + '" alt="' + esc(alt) + '"' +
       ' loading="lazy" decoding="async" onerror="this.parentNode.hidden=true"></figure>';
   }
+  /* 제조사 · 유통사 — leaflet-data.js 의 manufacturer / distributor / distributorRole / manufacturerNote 를 그대로 보여 준다.
+     확장성: 새 품목·온라인몰 상세도 같은 필드만 채우면 이 함수를 그대로 쓸 수 있다.
+     확인 불가 문구("확인 불가 (공식몰 회원 전용)")는 leafletHas 로 거르지 않고 사실대로 보여 준다. */
+  function leafletMakerVal(v) {
+    if (v === null || v === undefined) return '';
+    var s = String(v).replace(/\s+/g, ' ').trim();
+    return (s && s !== '-') ? s : '';
+  }
+  function leafletMakerHTML(p, d) {
+    if (!d || typeof d !== 'object') return '';
+    var mfr = leafletMakerVal(d.manufacturer);
+    var dist = leafletMakerVal(d.distributor);
+    var distLabel = leafletMakerVal(d.distributorRole) || '유통사';
+    var note = leafletMakerVal(d.manufacturerNote);
+    var rows = '';
+    if (mfr) rows += '<div class="leaf-maker-row"><dt>제조사</dt><dd>' + nl2br(mfr) + '</dd></div>';
+    if (dist) rows += '<div class="leaf-maker-row"><dt>' + esc(distLabel) + '</dt><dd>' + nl2br(dist) + '</dd></div>';
+    if (!rows && !note) return '';
+    return '<section class="leaf-maker" aria-label="제조사 · 유통사">' +
+      '<h3 class="leaf-maker-title">제조사 · 유통사</h3>' +
+      (rows ? '<dl class="leaf-maker-list">' + rows + '</dl>' : '') +
+      (note ? '<p class="leaf-maker-note">※ ' + nl2br(note) + '</p>' : '') +
+      '</section>';
+  }
+  /* 설명서 맨 아래 — 이미지·설명 출처 · 권리 귀속 · 확인 기준일 안내. 이용 허락이나 법적 면책을 뜻하지 않는다. */
+  function leafletSourceNoticeHTML(d) {
+    var base = (d && leafletHas(d.checkedAt)) ? String(d.checkedAt).trim() : '2026-11-26';
+    return '<footer class="leaf-src" aria-label="이미지 출처 및 권리 안내">' +
+      '<p><b>이미지·설명 출처</b> 각 제품 제조사·공식 제공 자료</p>' +
+      '<p><b>권리 귀속</b> 표기된 상표·제품 이미지의 권리는 각 권리사에 있습니다.</p>' +
+      '<p><b>확인 기준일</b> ' + esc(base) + ' 기준 · 최신 정보는 실제 제품 패키지 및 공식 안내를 우선 확인해 주세요.</p>' +
+      '</footer>';
+  }
   function leafletInfoTable(rows) {
     var out = [];
     (Array.isArray(rows) ? rows : []).forEach(function (row) {
@@ -3881,6 +3942,7 @@ body.gate-locked .cart-bar{ display:none !important; }
     var main = imgs.length ? imgs[0] : (p && p.image ? p.image : '');
     var points = (p && Array.isArray(p.points)) ? p.points.filter(function (x) { return String(x || '').trim(); }) : [];
     var body = '';
+    body += leafletMakerHTML(p, d);
     body += leafletFigure(main, (p && p.name) || '');
     body += '<div class="leaf-msg"><b>상세 설명서는 지쿱 공식몰 판매원 로그인 후 확인이 필요해요</b>' +
       '이 품목은 공식몰 상세 페이지가 판매원 로그인에서만 열려, 지금은 POS에 정리해 둔 설명과 대표 이미지만 보여 드립니다. 상담할 때 참고해 주세요.</div>';
@@ -3888,7 +3950,7 @@ body.gate-locked .cart-bar{ display:none !important; }
     if (p && leafletHas(p.ingredients)) body += leafletSec('주요 성분 · 기능성', leafletP(p.ingredients));
     if (p && leafletHas(p.usage)) body += leafletSec('섭취 · 사용 방법', leafletP(p.usage));
     if (p && leafletHas(p.caution)) body += leafletSec('주의사항', leafletP(p.caution), 'caution');
-    return leafletHeroHTML(p, d) + '<div class="leaf-body">' + body + '</div>';
+    return leafletHeroHTML(p, d) + '<div class="leaf-body">' + body + '</div>' + leafletSourceNoticeHTML(d);
   }
   function leafletBodyHTML(p, d) {
     d = d || {};
@@ -3898,6 +3960,7 @@ body.gate-locked .cart-bar{ display:none !important; }
     var gallery = imgs.slice(1);
     var storage = leafletHas(d.storage) ? String(d.storage).trim() : '';
     var body = '';
+    body += leafletMakerHTML(p, d);
     body += leafletFigure(main, (d.officialName || d.name || (p && p.name) || ''));
     body += leafletSec('핵심 특징', leafletUL(leafletList(d.features)));
     if (leafletHas(d.ingredients)) body += leafletSec('원재료 · 성분', leafletP(d.ingredients));
@@ -3924,7 +3987,7 @@ body.gate-locked .cart-bar{ display:none !important; }
         return leafletFigure(src, (d.name || '') + ' 상세 이미지');
       }).join('') + '</div>');
     }
-    return leafletHeroHTML(p, d) + '<div class="leaf-body">' + body + '</div>';
+    return leafletHeroHTML(p, d) + '<div class="leaf-body">' + body + '</div>' + leafletSourceNoticeHTML(d);
   }
   /* 상품 상세 안의 "제품 설명서 보기" 버튼 — 설명서 데이터가 있을 때만 나온다 */
   function leafletOpenHTML(p) {
